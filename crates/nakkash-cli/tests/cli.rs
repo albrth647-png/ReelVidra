@@ -1461,7 +1461,11 @@ fn product_validate_ok() {
     )
     .unwrap();
     let out = nakkash(&["product", "validate", job.to_str().unwrap()]);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert!(stdout(&out).contains("PASS"));
 }
 
