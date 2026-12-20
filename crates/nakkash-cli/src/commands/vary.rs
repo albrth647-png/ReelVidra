@@ -17,7 +17,7 @@ use nakkash_engine::{
 };
 use serde_json::{Value as Json, json};
 
-use super::render::{Encoding, video};
+use super::render::{Encoding, Mastering, video};
 
 /// How many frames `--distance` compares, evenly over each film.
 const DISTANCE_FRAMES: usize = 8;
@@ -353,6 +353,7 @@ fn render(session: &Session, dir: &Path) -> Result<String> {
         options,
         &file,
         Encoding::named(None, None, None, None)?,
+        Mastering::default(),
     )?;
     Ok(written.out.display().to_string())
 }

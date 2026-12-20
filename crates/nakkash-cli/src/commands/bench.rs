@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use nakkash_engine::{Diagnostic, Kind, Report, Result, Session, Severity};
 use serde_json::{Value, json};
 
-use super::render::{Encoding, video};
+use super::render::{Encoding, Mastering, video};
 
 /// The scene an agent writes in its brief's folder.
 const SCENE: &str = "scene.json";
@@ -250,6 +250,7 @@ fn measure(scene: &Path, video_out: &Path) -> Result<Value> {
         nakkash_engine::RenderOptions::default(),
         video_out,
         Encoding::default(),
+        Mastering::default(),
     )?;
     let render = start.elapsed().as_secs_f64();
     let fps = session.scene().root.fps;

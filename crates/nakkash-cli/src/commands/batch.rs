@@ -14,7 +14,7 @@ use nakkash_engine::{Diagnostic, Id, Kind, Quality, RenderOptions, Report, Resul
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use super::render::{Encoding, Frames, Written, video};
+use super::render::{Encoding, Frames, Mastering, Written, video};
 
 /// A batch as its file writes it: the master, where the variants go, and
 /// the variants.
@@ -199,7 +199,7 @@ fn make(
         ..RenderOptions::default()
     };
     let file = out.join(format!("{}.{extension}", variant.id));
-    let written = video(&session, frames, options, &file, encoding)?;
+    let written = video(&session, frames, options, &file, encoding, Mastering::default())?;
     Ok(Outcome::Rendered {
         written,
         scene,

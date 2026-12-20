@@ -228,7 +228,6 @@ fn run_edge_tts(args: &Args, text: &str) -> Result<(Vec<u8>, String)> {
     };
     let json = serde_json::to_string_pretty(&serde_json::json!({ "cues": cues }))
         .map_err(|e| Diagnostic::new(Kind::Invalid, format!("cannot write JSON: {e}")))?;
-    let _ = fs::remove_file(&json_tmp);
 
     Ok((wav, json))
 }

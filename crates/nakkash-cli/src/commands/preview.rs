@@ -6,7 +6,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitCode};
 
 use nakkash_engine::{Diagnostic, Kind, Result};
 
@@ -15,7 +15,7 @@ pub struct Args {
     pub port: u16,
 }
 
-pub fn run(args: &Args) -> Result<()> {
+pub fn run(args: &Args) -> Result<ExitCode> {
     let text =
         fs::read_to_string(&args.scene).map_err(|e| Diagnostic::io("read", &args.scene, &e))?;
     let v: serde_json::Value = serde_json::from_str(&text)
@@ -76,7 +76,7 @@ pub fn run(args: &Args) -> Result<()> {
             let _ = write_response(&mut stream, "text/plain", b"not found");
         }
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 fn ensure_frame(bin: &Path, scene: &Path, idx: u32, cache: &Path) -> Option<Vec<u8>> {
@@ -111,7 +111,7 @@ fn write_response(
         body.len()
     )?;
     stream.write_all(body)?;
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 fn parse_dur(s: &str, fps: f64) -> f64 {

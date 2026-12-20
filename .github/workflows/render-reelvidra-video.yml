@@ -20,15 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Rust toolchain (pinned in rust-toolchain.toml)
-        run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: nakkash-cli
-
-      - name: Build nakkash-cli
-        run: cargo build --release --locked -p nakkash-cli
+      - name: Download nakkash binary
+        run: |
+          curl -sL https://github.com/albrth647-png/ReelVidra/releases/download/v0.1.0/nakkash-linux-x64.tar.gz -o nakkash.tar.gz
+          tar -xzf nakkash.tar.gz
+          chmod +x nakkash
+          sudo mv nakkash /usr/local/bin/nakkash
 
       - name: Clone my-explainer-video (public)
         run: git clone --depth 1 https://github.com/albrth647-png/my-explainer-video.git explainer
@@ -122,22 +119,22 @@ jobs:
 
       - name: Add captions (nakkash)
         run: |
-          ./target/release/nakkash captions build/scene.json \
+          nakkash captions build/scene.json \
             --cues work/captions.json \
             --platform tiktok
 
       - name: Fetch H.264 codec
-        run: ./target/release/nakkash codecs fetch
+        run: nakkash codecs fetch
 
       - name: Check scene (nakkash check)
         run: |
           set -euo pipefail
-          ./target/release/nakkash check build/scene.json --strict 2>&1 | tee work/check.txt
+          nakkash check build/scene.json --strict 2>&1 | tee work/check.txt
 
       - name: Render video (H.264 + AAC in Rust, mastered to -14 LUFS)
         run: |
           mkdir -p out frames
-          ./target/release/nakkash render build/scene.json \
+          nakkash render build/scene.json \
             --out out/video.mp4 \
             --codec h264 \
             --video-quality web \
@@ -148,7 +145,7 @@ jobs:
       - name: Render sample frames
         run: |
           for f in 0 45 128 160 260 340 420 500 580; do
-            ./target/release/nakkash render build/scene.json --frame "$f" --out frames || true
+            nakkash render build/scene.json --frame "$f" --out frames || true
           done
           ls -lh frames
 

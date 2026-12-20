@@ -92,7 +92,7 @@ pub struct Encoding {
 }
 
 /// Loudness mastering for the rendered sound (D229).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Mastering {
     /// Target programme loudness in LUFS; `None` leaves the mix's level
     /// alone.

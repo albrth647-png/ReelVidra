@@ -183,7 +183,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         .output();
     match ext {
         Ok(o) if o.status.success() => {
-            if let Ok(sound) = Sound::open(&tmp) {
+            if let Ok(sound) = nakkash_audio::open(&tmp) {
                 let l = loudness::measure(&sound);
                 if l.integrated.is_finite() {
                     if (l.integrated + 14.0).abs() > 1.0 {
