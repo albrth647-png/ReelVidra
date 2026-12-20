@@ -1,0 +1,29 @@
+{
+  "name": "product-scenes",
+  "slots": {
+    "title": "string",
+    "brand": "string",
+    "benefits": "string[]",
+    "price": "string",
+    "price_old": "string",
+    "rating": "number",
+    "reviews": "number",
+    "cta": "string",
+    "photo": "path",
+    "detail": "path",
+    "logo": "path",
+    "background": "path",
+    "accent": "color",
+    "card": "color",
+    "text": "color",
+    "duration": "number",
+    "platform": "string",
+    "caption_style": "string"
+  },
+  "safe_zones": {
+    "tiktok": { "left": 120, "right": 120, "top": 240, "bottom": 660 },
+    "youtube": { "left": 100, "right": 200, "top": 250, "bottom": 300 },
+    "instagram": { "left": 60, "right": 60, "top": 108, "bottom": 320 }
+  },
+  "durations": [15, 20, 30, 60]
+}

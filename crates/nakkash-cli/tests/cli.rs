@@ -1450,3 +1450,26 @@ fn captions_add_a_box_and_a_line_per_cue_inside_the_safe_area() {
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     assert_eq!(read()["layers"].as_array().unwrap().len(), 5);
 }
+
+#[test]
+fn product_validate_ok() {
+    let dir = scratch("product_ok");
+    let job = dir.join("job.json");
+    fs::write(
+        &job,
+        r#"{"title":"Taza","photo":"p.png","duration":20,"platform":"tiktok"}"#,
+    )
+    .unwrap();
+    let out = nakkash(&["product", "validate", job.to_str().unwrap()]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(stdout(&out).contains("PASS"));
+}
+
+#[test]
+fn product_validate_bad() {
+    let dir = scratch("product_bad");
+    let job = dir.join("job.json");
+    fs::write(&job, r#"{"title":"Taza"}"#).unwrap();
+    let out = nakkash(&["product", "validate", job.to_str().unwrap()]);
+    assert!(!out.status.success());
+}
