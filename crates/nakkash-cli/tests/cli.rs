@@ -1490,3 +1490,9 @@ fn product_beats_prints_five_beats() {
     assert!(text.contains("cta:"), "{text}");
     assert_eq!(text.lines().count(), 5, "{text}");
 }
+
+#[test]
+fn qc_missing_video_exits_nonzero() {
+    let out = nakkash(&["qc", "/definitely/not/here.mp4"]);
+    assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
+}
