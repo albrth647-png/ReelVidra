@@ -252,6 +252,8 @@ Estado (2026-12-20): `check --json` y `check --strict` hechos. `nakkash qc`
 hecho para contenedor, códec, dims, fps, duración, audio, loudness y faststart.
 QC por frames (negros, congelados, hook, cambios de escena) añadido a
 `nakkash qc`. Pendiente: `render --qc`.
+`nakkash product validate` añadido.
+`nakkash sheet` y `nakkash preview` añadidos.
 
 Cambios:
 1. `check --json` (salida máquina-legible con `errors[]` y `warnings[]`) y
