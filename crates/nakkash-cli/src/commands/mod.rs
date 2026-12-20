@@ -29,6 +29,7 @@ pub mod skill;
 pub mod slots;
 pub mod trace;
 pub mod vary;
+pub mod voice;
 
 use std::process::ExitCode;
 

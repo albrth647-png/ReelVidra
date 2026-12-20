@@ -227,6 +227,45 @@ enum Command {
         #[arg(long, default_value = "vary")]
         out: PathBuf,
     },
+    /// Synthesise speech from text into a WAV, with captions (SRT + JSON).
+    Voice {
+        /// The text to speak.
+        #[arg(long, value_name = "TEXT")]
+        text: Option<String>,
+        /// A file holding the script (UTF-8).
+        #[arg(long, value_name = "FILE")]
+        script_file: Option<PathBuf>,
+        /// The voice name, e.g. `es-MX-DaliaNeural`.
+        #[arg(long, value_name = "NAME", default_value = "es-MX-DaliaNeural")]
+        voice: String,
+        /// The language code, e.g. `es` or `es-MX`.
+        #[arg(long, value_name = "CODE", default_value = "es")]
+        lang: String,
+        /// Rate adjustment, e.g. `+8%`.
+        #[arg(long, value_name = "RATE", default_value = "+0%")]
+        rate: String,
+        /// Pitch adjustment, e.g. `+2Hz`.
+        #[arg(long, value_name = "PITCH", default_value = "+0Hz")]
+        pitch: String,
+        /// The WAV file to write.
+        #[arg(long, value_name = "FILE", required = true)]
+        out_wav: PathBuf,
+        /// The captions JSON to write.
+        #[arg(long, value_name = "FILE")]
+        out_json: Option<PathBuf>,
+        /// The SRT file to write.
+        #[arg(long, value_name = "FILE")]
+        out_srt: Option<PathBuf>,
+        /// Provider: `edge` (default) or `local` (not yet implemented).
+        #[arg(long, value_name = "NAME", default_value = "edge")]
+        provider: String,
+        /// Folder for the hash cache.
+        #[arg(long, value_name = "DIR")]
+        cache_dir: Option<PathBuf>,
+        /// Refuse a voice longer than this many seconds.
+        #[arg(long, value_name = "S")]
+        max_seconds: Option<f64>,
+    },
     /// Run an agent on every brief of a set and record what each run cost
     /// and what `check` finds in the scene it wrote; scores nothing.
     Bench {
@@ -763,6 +802,7 @@ impl Command {
             | Command::Vary { scene, .. }
             | Command::Reduce { scene, .. } => scene,
             Command::Migrate { instance, .. } => instance,
+            Command::Voice { out_wav, .. } => out_wav,
             Command::Frames { sample, .. } => sample,
             Command::Brief { scene, .. } => scene,
             Command::Import { project, .. } | Command::Inspect { project, .. } => project,
@@ -888,6 +928,33 @@ fn main() -> ExitCode {
                 out,
             },
         ),
+        Command::Voice {
+            text,
+            script_file,
+            voice,
+            lang,
+            rate,
+            pitch,
+            out_wav,
+            out_json,
+            out_srt,
+            provider,
+            cache_dir,
+            max_seconds,
+        } => commands::voice::run(&commands::voice::Args {
+            text,
+            script_file,
+            voice,
+            lang,
+            rate,
+            pitch,
+            out_wav,
+            out_json,
+            out_srt,
+            provider,
+            cache_dir,
+            max_seconds,
+        }),
         Command::Bench {
             briefs,
             agent,
