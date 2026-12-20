@@ -4,3 +4,5 @@
 *.pending-snap
 # What `nakkash batch` writes for the variants example.
 /examples/advanced/variants/out/
+
+__pycache__/
