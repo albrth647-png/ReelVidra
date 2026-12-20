@@ -1,0 +1,1 @@
+- `nakkash voice --provider local` (Supertonic 3) behind `--features voice-local`, with hash cache and WAV+captions output.

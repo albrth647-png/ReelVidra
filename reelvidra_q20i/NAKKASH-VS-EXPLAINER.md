@@ -133,9 +133,10 @@ El paso de check del workflow es fail-closed (`set -euo pipefail` + `--strict`).
 Pendiente: sustituir `mix_master.py` por capas de voz, música y SFX separadas
 con `--duck voice` y síntesis nativa (P1), y verificar el render completo
 del Q20i con el flujo nuevo (run disparado, sin esperar resultado).
-Avance voz (2026-12-20): `nakkash voice` añadido con proveedor `edge`
-(subprocess a edge-tts), caché por hash, salida WAV + captions JSON/SRT y
-fail-closed por duración. Proveedor `local` (Supertonic/Piper) aún pendiente.
+Avance voz (2026-12-20): `nakkash voice` con proveedor `edge` (subprocess a
+edge-tts) y `local` (Supertonic 3, behind `--features voice-local`), caché
+por hash, salida WAV + captions JSON/SRT, fail-closed por duración. Tiempos
+por palabra aún pendientes (Supertonic no los expone; requiere alineador).
 
 Cambios:
 1. **AAC-LC en Rust puro** (`rusty_aac` v2.3.x, o `syom`/`oxideav-aac` como
