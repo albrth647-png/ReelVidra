@@ -1430,7 +1430,11 @@ fn captions_add_a_box_and_a_line_per_cue_inside_the_safe_area() {
     let cues_path = cues.to_str().expect("utf-8 path");
     let run = nakkash(&["captions", path, "--cues", cues_path]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
-    assert!(stdout(&run).contains("2 captions written"), "{}", stdout(&run));
+    assert!(
+        stdout(&run).contains("2 captions written"),
+        "{}",
+        stdout(&run)
+    );
     let read = || -> serde_json::Value {
         serde_json::from_str(&fs::read_to_string(&scene).unwrap()).unwrap()
     };
