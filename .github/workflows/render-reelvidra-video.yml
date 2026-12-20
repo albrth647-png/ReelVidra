@@ -125,11 +125,8 @@ jobs:
 
       - name: Check scene (nakkash check)
         run: |
-          set +e
-          ./target/release/nakkash check build/scene.json > work/check.txt 2>&1
-          status=$?
-          echo "check exit: $status" >> work/check.txt
-          cat work/check.txt
+          set -o pipefail
+          ./target/release/nakkash check build/scene.json 2>&1 | tee work/check.txt
 
       - name: Render video (H.264, web quality)
         run: |

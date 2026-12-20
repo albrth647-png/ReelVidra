@@ -601,7 +601,7 @@ def build_detail(job: dict, dur: float) -> list:
                         {"fill": "#080E1AE0"},
                         {"stroke": "#FFFFFF2E", "width": 2},
                     ],
-                    "position": [fmt_num(card_x + card_w / 2.0, 3), fmt_num(card_y + card_h / 2.0, 3)],
+                    "position": [round(card_x + card_w / 2.0, 3), round(card_y + card_h / 2.0, 3)],
                 }
             ],
             "fx": [ds(14, 20, 0.45)],
