@@ -69,35 +69,39 @@ Status: pending.
 - deny.toml allows only permissive licences (MIT, Apache-2.0, BSD, ISC, Unicode-3.0, Zlib, CDLA-Permissive-2.0). Exceptions: webpki-roots (CDLA), libbz2-rs-sys (bzip2).
 - cargo audit and cargo deny run in CI (deny job). cargo machete runs in hygiene job.
 - unsafe code is forbidden in workspace; only platform bindings allowed (D48). Verified by boundaries test.
-- No new findings.
+- Status: not run locally; depends on CI `deny` and `hygiene` jobs.
 
 ## Phase 4 — Coverage and tests
 - CI coverage floor: 85% global (llvm-cov), 80% for audio+encode.
 - Property tests (proptest) and fuzzing exist (nakkash fuzz).
 - Tests added: product_validate_ok, product_validate_bad.
 - Gap: no tests yet for voice, qc, assets, product beats, sheet, preview.
+- Status: coverage numbers not measured locally; CI coverage job enforces 85%/80%.
 
 ## Phase 5 — Application security
 - Input validation via Session/engine; CLI args via clap.
 - checked/saturating arithmetic present (28 uses in engine).
 - Resource limits: --threads, --mem-mib flags.
 - No crypto in engine; constant-time not applicable.
+- Status: static review only; Miri/sanitizers not run.
 
 ## Phase 6 — Performance and benchmarks
 - Not verified locally (no cargo). CI examples job runs shipped examples.
-- Target: render <=20s for 20s 1080x1920; pipeline <=60s. Pending measurement.
+- Target: render <=20s for 20s 1080x1920; pipeline <=60s. Not measured.
 
 ## Phase 7 — QC and determinism
 - check --strict and --json implemented.
 - qc command implemented (container, codec, dims, fps, duration, audio, loudness, faststart, frames).
 - Golden frames directory exists (reelvidra_q20i/golden/).
 - Determinism (same job -> same hash) not yet verified.
+- Status: QC command exists; not exercised on planted failures.
 
 ## Phase 8 — CI gates
 - Matrix: Linux only (ubuntu-latest). No macOS/Windows cross-compile in CI.
 - Toolchain pinned via rust-toolchain.toml. Feature matrix: ml feature checked separately.
 - Release pipeline: release-nakkash.yml exists.
 - Gap: no cross-compile matrix for macOS/Windows.
+- Status: CI runs Linux only; macOS/Windows not tested.
 
 ## Phase 9 — Report summary
 - Critical: none found.
