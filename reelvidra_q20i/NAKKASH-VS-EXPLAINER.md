@@ -86,7 +86,7 @@ rembg/BiRefNet/ISNet, estado de Edge TTS, `openh264.org/faq.html`,
 |---|---|---|---|
 | Render visual | Canvas 2D en Chromium, captura por frame | Rust, float linear-light, dither, motion blur real, 2.5D/3D, luces, partículas, filtros, GPU opcional | nakkash ya gana; falta plantilla de producto y recetas |
 | Check de escena | `readcheck` en navegador (zona segura, solape, contraste, movimiento) | `check` sin render: 10 reglas (offscreen, unsafe, judder, easing, text_hold, crowd, overlap, contrast, flash, pin), defectos plantados, baseline, `fix:` | nakkash gana; añadir `--strict` y `--json` |
-| Voz | Edge TTS es-MX + tiempos por palabra | sin TTS | P0: TTS local ONNX + Edge TTS de respaldo |
+| Voz | Edge TTS es-MX + tiempos por palabra | `nakkash voice` (Edge TTS, tiempos por palabra) | P0: cubierto (local opcional fuera de v1) |
 | Subtítulos | `captions.json` por palabra, estilos | sin SRT/captions nativas | P0: capa `captions` desde SRT/JSON |
 | Música y SFX | 6 BGM + 15 SFX sintetizados en Python | capas de audio con gain/fade, sin síntesis | P1: catálogo + síntesis nativa |
 | Mezcla | −14 LUFS, ducking −9 dB, limitador | suma sin limitador; sin loudness | P0: EBU R128 + limitador + ducking |
@@ -134,10 +134,11 @@ Pendiente: sustituir `mix_master.py` por capas de voz, música y SFX separadas
 con `--duck voice` y síntesis nativa (P1), y verificar el render completo
 del Q20i con el flujo nuevo (run disparado, sin esperar resultado).
 Avance voz (2026-12-20): `nakkash voice` con proveedor `edge` (subprocess a
-edge-tts, ahora con `--boundary WordBoundary` para tiempos por palabra) y
-`local` (Supertonic 3, behind `--features voice-local`), caché por hash,
-salida WAV + captions JSON/SRT, fail-closed por duración. Tiempos por palabra
-disponibles con Edge TTS sin modelo extra.
+edge-tts, con `--boundary WordBoundary` para tiempos por palabra), caché por
+hash, salida WAV + captions JSON/SRT (un cue por palabra), fail-closed por
+duración. El proveedor local Supertonic se retiró: Edge TTS ya da tiempos por
+palabra sin modelo extra. QC de contenedor: `nakkash qc` (códec, dims, fps,
+duración, audio, loudness, faststart).
 
 Cambios:
 1. **AAC-LC en Rust puro** (`rusty_aac` v2.3.x, o `syom`/`oxideav-aac` como
@@ -166,10 +167,12 @@ en octubre de 2026 cambió la validación de token y las versiones viejas de
 no es base para un SaaS comercial.
 
 Diseño recomendado:
-1. **`nakkash voice`** con proveedores enchufables:
-   - **Local ONNX (primario)**: Supertonic 3 (99 M parámetros, 31 idiomas, ~0.18–0.32 s por segundo de voz en CPU, licencia OpenRAIL-M) o Piper (GPL-3.0 el motor; voz `es_MX-claude-high`, 0.07–0.10 s/s). Se ejecuta con el `ort` 2.0 que ya usa `nakkash-onnx` (`load-dynamic`), sin runtime nuevo. Kokoro-82M (Apache-2.0, voces `ef_dora`/`em_alex`/`em_santa`) como opción de calidad.
-   - **Edge TTS (respaldo)**: WebSocket en Rust o wrapper, con reintentos, timeout y fallo cerrado. Se activa solo si el proveedor local no está configurado.
-   - Proveedor elegido por job: `"voice": {"provider": "local", "model": "supertonic-3", "voice": "es-MX-..."}`.
+1. **`nakkash voice`** con proveedor Edge TTS (primario y único en v1):
+   - Subprocess a `edge-tts` con `--boundary WordBoundary`, reintentos, timeout y
+     fallo cerrado. Sin dependencia de un modelo local.
+   - Proveedor elegido por job: `"voice": {"provider": "edge", "voice": "es-MX-..."}`.
+   - Un proveedor local (Supertonic/Piper/Kokoro) queda fuera de v1; se añade
+     solo si Edge TTS deja de funcionar.
 2. **Tiempos por palabra**: los modelos locales dan timestamps por token/fonema;
    si un proveedor no los da, alinear con VAD/forced alignment. Salida WAV
    48 kHz + `captions.json` (palabras) + `captions.srt`.
@@ -245,8 +248,10 @@ Diseño recomendado:
 
 ### 3.6 QA de video final y fail-closed — P0, S/M
 
-Estado verificado: `check` no tiene `--json` ni `--strict`; sale 1 con errores,
-0 con avisos y 2 con error de esquema. No existe QC del MP4.
+Estado (2026-12-20): `check --json` y `check --strict` hechos. `nakkash qc`
+hecho para contenedor, códec, dims, fps, duración, audio, loudness y faststart.
+Pendiente: QC por frames (negros, congelados, hook, cambios de escena) y
+`render --qc`.
 
 Cambios:
 1. `check --json` (salida máquina-legible con `errors[]` y `warnings[]`) y
@@ -344,7 +349,7 @@ Cambios:
 | Render 20 s 1080×1920 | tiempo real o peor | ≤ 20 s con 2 vCPU |
 | Peso del MP4 | 3–8 MB | ≤ 9.3 Mbps (`web`), techo configurable |
 | Audio | −14 LUFS, AAC 192k | −14 ± 1 LUFS, true peak ≤ −1 dBTP, ducking −9 dB |
-| Voz | Edge TTS (no oficial) | TTS local ONNX con respaldo Edge TTS; fail-closed |
+| Voz | Edge TTS (no oficial) | Edge TTS con fail-closed y tiempos por palabra |
 | QA | readcheck + QC | `check --strict --json` + `qc` sobre el MP4 |
 | Determinismo | depende de Chromium/fuentes | mismo hash de frames en misma CPU |
 | Plantillas | 2 de producto | plantilla maestra con slots + `batch`/`vary` |
