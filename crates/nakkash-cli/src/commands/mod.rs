@@ -23,6 +23,7 @@ pub mod instance;
 pub mod ml;
 pub mod assets;
 pub mod product;
+pub mod preview;
 pub mod probe;
 pub mod sheet;
 pub mod qc;

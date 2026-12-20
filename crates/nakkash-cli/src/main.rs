@@ -299,6 +299,14 @@ enum Command {
         #[arg(long, value_name = "DIR", required = true)]
         out: PathBuf,
     },
+    /// Serve a scene in a local browser for visual review.
+    Preview {
+        /// Path to the scene file.
+        scene: PathBuf,
+        /// TCP port to listen on.
+        #[arg(long, value_name = "PORT", default_value_t = 8080)]
+        port: u16,
+    },
     /// Run an agent on every brief of a set and record what each run cost
     /// and what `check` finds in the scene it wrote; scores nothing.
     Bench {
@@ -850,7 +858,7 @@ impl Command {
             Command::Ml { command } => command.file(),
             Command::Skill { command } => return command.file(),
             Command::Fuzz { command } => return command.file(),
-            Command::Probe | Command::Codecs { .. } | Command::Assets { .. } | Command::Product { .. } | Command::Sheet { .. } => return None,
+            Command::Probe | Command::Codecs { .. } | Command::Assets { .. } | Command::Product { .. } | Command::Sheet { .. } | Command::Preview { .. } => return None,
         })
     }
 }
@@ -995,6 +1003,7 @@ fn main() -> ExitCode {
             json,
         }),
         Command::Assets { action } => action.run(),
+        Command::Preview { scene, port } => commands::preview::run(&commands::preview::Args { scene, port }),
         Command::Sheet { scene, frames, out } => commands::sheet::run(&commands::sheet::Args {
             scene,
             frames,
