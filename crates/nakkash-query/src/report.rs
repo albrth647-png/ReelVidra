@@ -43,6 +43,16 @@ pub enum Code {
     ///
     /// [D89]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D089-a-corner-pin-lays-its-layer-plane-through-a-homography.md
     Pin,
+    /// The scene plays sound but no audio layer is called `voice` ([D231]).
+    ///
+    /// [D231]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D231-check-reports-audio-problems.md
+    AudioMissing,
+    /// The voice layer runs past the scene's last frame ([D231]).
+    AudioOverrun,
+    /// The voice is silent for more than a second ([D231]).
+    AudioSilence,
+    /// The mix goes over full scale before mastering ([D231]).
+    AudioClip,
 }
 
 /// What a finding measured, as the report prints it after the frames.

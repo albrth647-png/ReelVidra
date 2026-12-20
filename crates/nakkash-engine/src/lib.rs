@@ -13,6 +13,7 @@
 //! ```
 
 mod admission;
+mod audio_report;
 mod blocks;
 pub mod brief;
 mod clips;

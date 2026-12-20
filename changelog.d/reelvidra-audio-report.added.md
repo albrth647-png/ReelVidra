@@ -1,0 +1,1 @@
+- Audio report: `nakkash check` also reports the voice layer missing (`audio_missing`), a voice longer than the video (`audio_overrun`, error), silences over 1 s in the voice (`audio_silence`) and a mix over full scale (`audio_clip`) (D231).

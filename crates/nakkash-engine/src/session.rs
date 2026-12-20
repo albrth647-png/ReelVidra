@@ -784,6 +784,62 @@ impl Session {
         Ok(report)
     }
 
+    /// What `check` says about the scene's sound ([D231]): the voice layer
+    /// missing, the voice running past the last frame, silences longer
+    /// than a second in it, and the mix going over full scale. A scene
+    /// with no audio layer has nothing to report.
+    ///
+    /// [D231]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D231-check-reports-audio-problems.md
+    ///
+    /// # Errors
+    /// As [`Session::mix`], or a sound file of the `voice` layer that
+    /// cannot be read.
+    pub fn audio_check(&self) -> Result<Report> {
+        let graph = self.graph()?;
+        let routes = nakkash_scene::routes(graph);
+        let mut report = Report::default();
+        if routes.is_empty() {
+            return Ok(report);
+        }
+        let frames = self.frames()?;
+        let fps = graph.root.fps;
+        let last = frames.end.saturating_sub(1);
+        let base = self.base();
+        let sound = |route: &nakkash_scene::Route| {
+            self.sounds.get(&base.join(route.path())).map_err(|e| {
+                e.at(nakkash_format::key::AUDIO)
+                    .under(nakkash_format::Place::of_layer(route.id(graph)))
+            })
+        };
+        let voice: Vec<_> = routes
+            .iter()
+            .filter(|route| route.id(graph) == audio_report::VOICE)
+            .collect();
+        match voice.is_empty() {
+            true => report.violations.push(audio_report::missing(last)),
+            false => {
+                let seconds = f64::from(frames.end.saturating_sub(frames.start)) / fps;
+                for route in &voice {
+                    audio_report::voice(&sound(route)?, seconds, fps, &mut report);
+                }
+            }
+        }
+        let mix = self.mix(0.0..f64::from(frames.end))?;
+        audio_report::clipping(&mix, fps, &mut report);
+        let rules = [
+            nakkash_query::Code::AudioMissing,
+            nakkash_query::Code::AudioOverrun,
+            nakkash_query::Code::AudioSilence,
+            nakkash_query::Code::AudioClip,
+        ];
+        let failed = rules
+            .iter()
+            .filter(|code| report.violations.iter().any(|v| v.code == **code))
+            .count();
+        report.passed = rules.len() - failed;
+        Ok(report)
+    }
+
     /// Where the layers in `ids` (all when empty) are at `time`, such as
     /// `1.5s` or `45f` (steps `time` and `at`).
     ///

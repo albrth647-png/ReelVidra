@@ -17,12 +17,19 @@ pub fn run(path: &Path, baseline: Option<&Path>) -> Result<ExitCode> {
     for problem in nakkash_engine::instance::own_problems(&session) {
         println!("{problem}");
     }
-    let report = session.full_check()?;
+    let report = full_session(&session)?;
     let base = baseline.map(full).transpose()?.unwrap_or_default();
     Ok(print_new(report, &base))
 }
 
+/// The scene's rules, its pixel gates, then its audio report ([D231]).
+fn full_session(session: &Session) -> Result<Report> {
+    let mut report = session.full_check()?;
+    report.join(session.audio_check()?);
+    Ok(report)
+}
+
 /// The scene's rules, then its pixel gates.
 fn full(path: &Path) -> Result<Report> {
-    Session::open(path)?.full_check()
+    full_session(&Session::open(path)?)
 }

@@ -34,6 +34,7 @@ These are the limits the check holds every scene to. They are measured, and an a
 | `contrast` (error) | 4.5:1 against what is behind, 3:1 at 24 px and up (of a 1080 px short side) | Light text on dark ground or the reverse; check text over pictures. |
 | `flash` (error) | a quarter of the frame flashing at most 3 times a second | No strobing cuts or flicker. |
 | `pin` (error) | a `corner-pin`'s corners make a quad: not crossed, bent in, flat, or out of the layer's sight | Name corner pivots in order, top left then clockwise; `"pivots":"screen"` reads `screen-tl`, `-tr`, `-br`, `-bl`. |
+| `audio_missing`, `audio_silence`, `audio_clip` (warnings), `audio_overrun` (error) | sound: a `voice` layer present, no silence over 1 s in it, a mix under full scale; a voice file that ends with the last frame | Name the voice layer `voice`; trim the voice to the scene's length; lower `volume` or master with `--lufs -14`; see [D231](https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D231-check-reports-audio-problems.md). |
 
 A layer that breaks a rule on purpose, such as a prop meant to bleed past the frame, says so: `"check":{"offscreen":"intended"}`. The check then leaves that rule's findings on it, and on the layers inside it, out ([D132](https://github.com/lefinehq/nakkash/blob/development/docs/design/decisions/D132-check-measures-what-can-show-tells-copies-once-and-skips.md)).
 
