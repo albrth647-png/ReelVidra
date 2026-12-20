@@ -1529,3 +1529,9 @@ fn preview_missing_scene_exits_nonzero() {
     let out = nakkash(&["preview", "/definitely/not/here.json"]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
+
+#[test]
+fn voice_missing_input_exits_nonzero() {
+    let out = nakkash(&["voice", "/definitely/not/here.txt", "--out", "/tmp/voice.wav"]);
+    assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
+}
