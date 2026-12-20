@@ -1,0 +1,39 @@
+name: Release nakkash
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: nakkash-cli
+      - name: Build nakkash-cli
+        run: cargo build --release --locked -p nakkash-cli
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp target/release/nakkash dist/nakkash
+          tar -czf dist/nakkash-linux-x64.tar.gz -C dist nakkash
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nakkash-linux-x64
+          path: dist/nakkash-linux-x64.tar.gz
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/nakkash-linux-x64.tar.gz
