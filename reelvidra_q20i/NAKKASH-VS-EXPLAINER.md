@@ -123,9 +123,10 @@ Estado verificado:
 Avance (2026-12-20): ya están hechos el AAC-LC en Rust puro (D228), el
 loudness EBU R128 con limitador (`--lufs`, `--true-peak`, D229), el ducking
 nativo (`--duck voice`, D230) y el informe de audio en `check` (D231).
-Pendiente: llevar `--lufs -14 --true-peak -1 --duck voice` y la mezcla nativa
-al workflow de ReelVidra, y sustituir `mix_master.py` y ffmpeg por capas de
-audio y síntesis nativa (P1).
+Hecho también: el workflow de ReelVidra usa la capa de audio nativa y
+`--lufs -14 --true-peak -1` (sin mux ffmpeg) y las captions suben a y=1168
+(fuera de la UI de TikTok). Pendiente: sustituir `mix_master.py` por capas
+de voz, música y SFX separadas con `--duck voice` y síntesis nativa (P1).
 
 Cambios:
 1. **AAC-LC en Rust puro** (`rusty_aac` v2.3.x, o `syom`/`oxideav-aac` como
