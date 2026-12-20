@@ -1,0 +1,1253 @@
+//! Blurs and the effects built on them: one family of box passes, which
+//! three times over approach a Gaussian, run along rows and columns of a
+//! layer's pixels.
+//!
+//! A box pass of radius `r` averages the `2⌊r⌋ + 1` pixels around each,
+//! and the two beyond them by what `r` has over `⌊r⌋`, so its width moves
+//! smoothly with `r` as an animated blur needs. Three passes whose radius
+//! is chosen for a variance give a Gaussian of that variance (Gwosdek et
+//! al., "Theoretical foundations of Gaussian convolution by extended box
+//! filtering", 2011), in time that does not grow with the blur.
+
+use vello_cpu::kurbo::{Affine, Vec2};
+
+use crate::colour::{choice, number, rgb};
+
+use crate::composite::Operation;
+use crate::effect::{ParamValue, Space};
+use crate::memory;
+use crate::par;
+use crate::pixels::{Pixel, Pixels};
+use crate::plan::{
+    Blur, Glow, GlowBase, GlowColors, GlowComposite, GlowLooping, GlowRamp, InnerShadow, Passes,
+    Shadow,
+};
+
+/// A Gaussian's standard deviation per unit of a project's blurriness.
+/// Measured on the corpus against reference renders (see the effects plan).
+pub const SIGMA_PER_BLURRINESS: f32 = 0.3;
+
+/// A Gaussian's standard deviation per unit of `drop-shadow`'s softness:
+/// 0.21, about 0.3 / √2 of [`SIGMA_PER_BLURRINESS`]. Swept over the 27
+/// corpus samples whose drop shadows have a softness (0.15 to 0.30): with
+/// shape layers' effects run after their transform, 16 of the 17 that move
+/// are closest to the reference renders at 0.18 to 0.24, most at 0.21
+/// (draft; see D121's measurement).
+pub const SIGMA_PER_SOFTNESS: f32 = 0.21;
+
+/// What lies beyond the edges of the pixels while blurring.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edges {
+    /// Nothing: colour fades out at the edges.
+    Transparent,
+    /// The edge pixels, repeated: colour stays solid up to the edges.
+    Repeat,
+}
+
+impl Edges {
+    fn from_choice(choice: usize) -> Edges {
+        match choice {
+            0 => Edges::Transparent,
+            _ => Edges::Repeat,
+        }
+    }
+}
+
+/// Which way a blur runs, from a `dimensions` choice: both ways (0),
+/// along rows (1) or along columns (2).
+fn ways(choice: usize) -> [bool; 2] {
+    match choice {
+        1 => [true, false],
+        2 => [false, true],
+        _ => [true, true],
+    }
+}
+
+/// How many pixels one unit of the layer's x and y spans.
+fn scales(space: &Space) -> [f32; 2] {
+    let [a, b, c, d, ..] = space.transform.as_coeffs();
+    [a.hypot(b) as f32, c.hypot(d) as f32]
+}
+
+/// One extended box pass along `line`, in place: radius `whole` plus the
+/// share `part` of one pixel more on each side.
+///
+/// Where the window and both its partial pixels lie on a run of one pixel,
+/// the same bits again and again ([D93]), the pass writes the pixel it
+/// worked out at the run's start over the rest of it instead of working
+/// each out: every slide inside the run takes a value from the sum and
+/// adds the same value back, `v − v = +0.0`, and a sum plus `+0.0` is the
+/// sum (it is never `−0.0`: it starts at `+0.0`, and an exact zero comes
+/// out `+0.0`), so every pixel there has the sum, the partial pixels and
+/// the bits of the first. Runs of a value that is not finite, and windows
+/// whose sum is not, are worked out pixel by pixel as before.
+///
+/// [D93]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D093-glow-and-blurs-do-less-of-the-same-work.md
+fn box_pass(line: &mut [Pixel], whole: usize, part: f32, edges: Edges, padded: &mut Vec<Pixel>) {
+    let n = line.len();
+    if n == 0 || (whole == 0 && part <= 0.0) {
+        return;
+    }
+    let pad = whole + 1;
+    padded.clear();
+    let beyond = |at: usize| match edges {
+        Edges::Transparent => [0.0; 4],
+        Edges::Repeat => line[at],
+    };
+    padded.extend((0..pad).map(|_| beyond(0)));
+    padded.extend_from_slice(line);
+    padded.extend((0..pad).map(|_| beyond(n - 1)));
+    let width = (2 * whole + 1) as f32 + 2.0 * part;
+    // The window's sum, slid one pixel at a time, in f64 against drift.
+    let mut sum = [0.0f64; 4];
+    for p in &padded[1..2 * whole + 2] {
+        for c in 0..4 {
+            sum[c] += f64::from(p[c]);
+        }
+    }
+    // Pixel i of `line` sits at i + pad in `padded`; the window runs from
+    // i + 1 to i + 2·whole + 1, its two partial pixels at i and i + span.
+    let span = 2 * whole + 2;
+    let same = |a: &Pixel, b: &Pixel| a.map(f32::to_bits) == b.map(f32::to_bits);
+    // How many pixels up to the head of the window, padded[i + span] and
+    // those before it, are the same bits.
+    let mut run = 1 + padded[..span]
+        .iter()
+        .rev()
+        .take_while(|p| same(p, &padded[span]))
+        .count();
+    let mut i = 0;
+    while i < n {
+        let (low, high) = (padded[i], padded[i + span]);
+        let mut out = [0.0f32; 4];
+        for c in 0..4 {
+            out[c] = ((sum[c] + f64::from(part) * f64::from(low[c] + high[c])) as f32) / width;
+        }
+        line[i] = out;
+        if run > span && high.iter().all(|c| c.is_finite()) && sum.iter().all(|s| s.is_finite()) {
+            // padded[i..=i + span] is one run: it lasts to `end`, and every
+            // pixel whose window and partial pixels it holds is this one.
+            let mut end = i + span;
+            while end + 1 < padded.len() && same(&padded[end + 1], &high) {
+                end += 1;
+            }
+            let last = (end - span).min(n - 1);
+            line[i + 1..=last].fill(out);
+            run += last - i;
+            i = last;
+        }
+        if i + 1 < n {
+            let (leaving, entering) = (padded[i + 1], padded[i + span]);
+            for c in 0..4 {
+                sum[c] += f64::from(entering[c]) - f64::from(leaving[c]);
+            }
+            run = match same(&padded[i + 1 + span], &padded[i + span]) {
+                true => run + 1,
+                false => 1,
+            };
+        }
+        i += 1;
+    }
+}
+
+/// [`box_pass`] as it was before it stepped over runs: its reference
+/// ([D90], rule 7), which tests hold it to bit for bit.
+///
+/// [D90]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D090-a-frame-is-drawn-from-a-plan-that-knows-what-each-drawing-is.md
+#[cfg(test)]
+fn box_pass_reference(
+    line: &mut [Pixel],
+    whole: usize,
+    part: f32,
+    edges: Edges,
+    padded: &mut Vec<Pixel>,
+) {
+    let n = line.len();
+    if n == 0 || (whole == 0 && part <= 0.0) {
+        return;
+    }
+    let pad = whole + 1;
+    padded.clear();
+    let beyond = |at: usize| match edges {
+        Edges::Transparent => [0.0; 4],
+        Edges::Repeat => line[at],
+    };
+    padded.extend((0..pad).map(|_| beyond(0)));
+    padded.extend_from_slice(line);
+    padded.extend((0..pad).map(|_| beyond(n - 1)));
+    let width = (2 * whole + 1) as f32 + 2.0 * part;
+    // The window's sum, slid one pixel at a time, in f64 against drift.
+    let mut sum = [0.0f64; 4];
+    for p in &padded[1..2 * whole + 2] {
+        for c in 0..4 {
+            sum[c] += f64::from(p[c]);
+        }
+    }
+    for (i, out) in line.iter_mut().enumerate() {
+        // Pixel i of `line` sits at i + pad in `padded`; the window runs
+        // from i + 1 to i + 2·whole + 1, its two partial pixels either side.
+        let (low, high) = (padded[i], padded[i + 2 * whole + 2]);
+        for c in 0..4 {
+            out[c] = ((sum[c] + f64::from(part) * f64::from(low[c] + high[c])) as f32) / width;
+        }
+        if i + 1 < n {
+            let (leaving, entering) = (padded[i + 1], padded[i + 2 * whole + 2]);
+            for c in 0..4 {
+                sum[c] += f64::from(entering[c]) - f64::from(leaving[c]);
+            }
+        }
+    }
+}
+
+/// Runs `passes` box passes of `radius` along rows (`way` 0) or columns (1).
+fn along(pixels: &mut Pixels, way: usize, radius: f32, passes: usize, edges: Edges) {
+    let radius = radius.max(0.0);
+    let (whole, part) = (radius.floor() as usize, radius.fract());
+    if passes == 0 || (whole == 0 && part <= 0.0) {
+        return;
+    }
+    let (width, height) = (usize::from(pixels.width()), usize::from(pixels.height()));
+    let data = pixels.data_mut();
+    let line = |line: &mut [Pixel], padded: &mut Vec<Pixel>| {
+        // A line of nothing but `+0.0` stays as it is ([D90], K3): every
+        // sum stays `+0.0`, and `+0.0` over the width is `+0.0`, at any
+        // radius and with either edges. (A `-0.0` comes out `+0.0`, so a
+        // line holding one is passed as any other.)
+        //
+        // [D90]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D090-a-frame-is-drawn-from-a-plan-that-knows-what-each-drawing-is.md
+        if line.iter().all(|p| p.iter().all(|c| c.to_bits() == 0)) {
+            return;
+        }
+        for _ in 0..passes {
+            box_pass(line, whole, part, edges, padded);
+        }
+    };
+    match way {
+        0 => par::rows(data, width, Vec::new, |_, row, padded| line(row, padded)),
+        _ => {
+            // Columns of nothing but `+0.0` are left as they are, as above,
+            // so their bands are not even copied out ([D93]); the room the
+            // others are copied to is a grid of the budget's. Its values
+            // are copied in before they are read, but a block must be
+            // written before it is a grid, so it is asked for zeroed: a
+            // fresh mapping is never written, a kept block is set to zero.
+            //
+            // [D93]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D093-glow-and-blurs-do-less-of-the-same-work.md
+            let held = par::columns_holding(data, width, |p| p.iter().any(|c| c.to_bits() != 0));
+            let mut bands = memory::cleared(width * height);
+            par::columns_in(data, width, height, &mut bands, |x| held[x], Vec::new, line);
+            memory::release(bands);
+        }
+    }
+}
+
+/// The radius of each of three box passes whose sum has variance
+/// `sigma`², by the extended box's own variance.
+pub(crate) fn gaussian_radius(sigma: f32) -> f32 {
+    const PASSES: f32 = 3.0;
+    let variance = sigma * sigma / PASSES;
+    // A box of whole radius l and edge share a has variance
+    // (l(l+1)(2l+1)/3 + 2a(l+1)²) / (2l + 1 + 2a); solve for a.
+    let l = (((12.0 * variance + 1.0).sqrt() - 1.0) / 2.0).floor();
+    let a = ((2.0 * l + 1.0) * (variance - l * (l + 1.0) / 3.0))
+        / (2.0 * ((l + 1.0) * (l + 1.0) - variance));
+    l + a.clamp(0.0, 1.0)
+}
+
+/// Blurs `pixels` with a Gaussian of standard deviation `sigma` px each way.
+pub(crate) fn gaussian(pixels: &mut Pixels, sigma: [f32; 2], edges: Edges) {
+    blur(pixels, &Blur::gaussian(sigma, edges));
+}
+
+/// Runs `blur`'s passes on `pixels`: along rows, then along columns.
+pub(crate) fn blur(pixels: &mut Pixels, blur: &Blur) {
+    for (way, Passes { radius, count }) in [blur.rows, blur.columns].into_iter().enumerate() {
+        along(pixels, way, radius, count, blur.edges);
+    }
+}
+
+/// `gaussian-blur`'s passes: a Gaussian whose standard deviation is
+/// [`SIGMA_PER_BLURRINESS`] of `blurriness`, in the layer's px.
+pub(crate) fn gaussian_blur_plan(values: &[ParamValue], space: &Space) -> Blur {
+    let blurriness = number(values, 0) * SIGMA_PER_BLURRINESS;
+    let [x, y] = ways(choice(values, 1));
+    let [sx, sy] = scales(space);
+    let sigma = [
+        if x { blurriness * sx } else { 0.0 },
+        if y { blurriness * sy } else { 0.0 },
+    ];
+    Blur::gaussian(sigma, Edges::from_choice(choice(values, 2)))
+}
+
+/// `gaussian-blur`, see [`gaussian_blur_plan`].
+pub(crate) fn gaussian_blur(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    blur(pixels, &gaussian_blur_plan(values, space));
+}
+
+/// `box-blur`'s passes: `iterations` box passes of `radius`, in the
+/// layer's px.
+pub(crate) fn box_blur_plan(values: &[ParamValue], space: &Space) -> Blur {
+    let (radius, iterations) = (
+        number(values, 0),
+        number(values, 1).round().max(1.0) as usize,
+    );
+    let [x, y] = ways(choice(values, 2));
+    let edges = Edges::from_choice(choice(values, 3));
+    let [sx, sy] = scales(space);
+    let passes = |on: bool, scale: f32| match on {
+        true => Passes {
+            radius: radius * scale,
+            count: iterations,
+        },
+        false => Passes::NONE,
+    };
+    Blur {
+        rows: passes(x, sx),
+        columns: passes(y, sy),
+        edges,
+    }
+}
+
+/// `box-blur`, see [`box_blur_plan`].
+pub(crate) fn box_blur(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    blur(pixels, &box_blur_plan(values, space));
+}
+
+/// What both shadows read the same way from their first five parameters,
+/// `color`, `opacity`, `direction`, `distance` and `softness`: the colour,
+/// the opacity, the move of `distance` px towards `direction` (degrees
+/// clockwise from up) through the layer's transform, as a vector of the
+/// grid, and the blur of `softness` ([`SIGMA_PER_SOFTNESS`]).
+fn shadow_steps(values: &[ParamValue], space: &Space) -> ([f32; 3], f32, Vec2, Blur) {
+    let (color, opacity) = (rgb(values, 0), number(values, 1));
+    let (direction, distance) = (number(values, 2).to_radians(), number(values, 3));
+    let softness = number(values, 4) * SIGMA_PER_SOFTNESS;
+    let towards = Vec2::new(
+        f64::from(direction.sin() * distance),
+        f64::from(-direction.cos() * distance),
+    );
+    let linear = Affine::new({
+        let [a, b, c, d, ..] = space.transform.as_coeffs();
+        [a, b, c, d, 0.0, 0.0]
+    });
+    let offset = linear * towards.to_point();
+    let [sx, sy] = scales(space);
+    let blur = Blur::gaussian([softness * sx, softness * sy], Edges::Transparent);
+    (color, opacity, offset.to_vec2(), blur)
+}
+
+/// `drop-shadow`'s steps: the layer's alpha in `color` at `opacity`, moved
+/// `distance` px towards `direction` (degrees clockwise from up), blurred
+/// by `softness` ([`SIGMA_PER_SOFTNESS`]), and drawn behind the layer, or
+/// alone.
+pub(crate) fn drop_shadow_plan(values: &[ParamValue], space: &Space) -> Shadow {
+    let (color, opacity, offset, blur) = shadow_steps(values, space);
+    Shadow {
+        color,
+        opacity,
+        offset,
+        blur,
+        alone: choice(values, 5) == 1,
+    }
+}
+
+/// `drop-shadow`, see [`drop_shadow_plan`].
+pub(crate) fn drop_shadow(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    let Shadow {
+        color,
+        opacity,
+        offset,
+        blur: softened,
+        alone,
+    } = drop_shadow_plan(values, space);
+    let mut shadow = pixels.transformed(Affine::translate(offset));
+    par::each(shadow.data_mut(), |_, p| {
+        let a = p[3] * opacity;
+        *p = [color[0] * a, color[1] * a, color[2] * a, a];
+    });
+    blur(&mut shadow, &softened);
+    if alone {
+        *pixels = shadow;
+        return;
+    }
+    // The layer over its shadow.
+    par::each_with(pixels.data_mut(), shadow.data(), |_, p, s| {
+        let under = 1.0 - p[3];
+        for c in 0..4 {
+            p[c] += s[c] * under;
+        }
+    });
+}
+
+/// How `inner-shadow` lays its colour on the layer, by name in
+/// [`crate::composite::OPERATIONS`]: the blend modes that mix two colours,
+/// `multiply` first, the default.
+pub(crate) const INNER_SHADOW_MODES: &[&str] = &[
+    "multiply",
+    "normal",
+    "screen",
+    "overlay",
+    "darken",
+    "lighten",
+    "color-dodge",
+    "color-burn",
+    "hard-light",
+    "soft-light",
+    "difference",
+    "exclusion",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+    "add",
+    "linear-light",
+    "subtract",
+];
+
+/// `inner-shadow`'s steps: the layer's alpha moved `distance` px towards
+/// `direction` (degrees clockwise from up, lengths through the layer's
+/// transform as `drop-shadow` moves its own) and blurred by `softness`
+/// ([`SIGMA_PER_SOFTNESS`]); the share of each pixel that moved outline
+/// leaves uncovered, times `opacity`, is how much of `color` lays on the
+/// layer by `mode`.
+pub(crate) fn inner_shadow_plan(values: &[ParamValue], space: &Space) -> InnerShadow {
+    let (color, opacity, offset, blur) = shadow_steps(values, space);
+    let operation = Operation::named(INNER_SHADOW_MODES[choice(values, 5)])
+        .expect("every inner shadow mode is an operation");
+    InnerShadow {
+        color,
+        opacity,
+        offset,
+        blur,
+        operation,
+    }
+}
+
+/// `inner-shadow`, see [`inner_shadow_plan`].
+///
+/// Blurring is linear and its weights sum to 1, so the blurred share the
+/// moved outline leaves uncovered is 1 less the blurred moved alpha: what
+/// lies beyond the grid is clear, outside the outline, and counts as
+/// uncovered, as it is. The shadow lays *atop*: on the layer's straight
+/// colour as an opaque backdrop, by `mode`, and the result takes the
+/// layer's alpha back, so the layer's outline and its clear pixels stay as
+/// they were.
+pub(crate) fn inner_shadow(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    let InnerShadow {
+        color,
+        opacity,
+        offset,
+        blur: softened,
+        operation,
+    } = inner_shadow_plan(values, space);
+    let mut covered = pixels.transformed(Affine::translate(offset));
+    blur(&mut covered, &softened);
+    let width = usize::from(pixels.width());
+    par::each_with(pixels.data_mut(), covered.data(), |i, p, moved| {
+        let alpha = p[3];
+        if alpha <= 0.0 {
+            return;
+        }
+        let share = opacity * (1.0 - moved[3]).clamp(0.0, 1.0);
+        let backdrop = [p[0] / alpha, p[1] / alpha, p[2] / alpha, 1.0];
+        let shadow = [color[0] * share, color[1] * share, color[2] * share, share];
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a grid's columns and rows fit in 16 bits"
+        )]
+        let at = [(i % width) as u32, (i / width) as u32];
+        let laid = operation.pixel(backdrop, shadow, at);
+        *p = laid.map(|c| c * alpha);
+    });
+}
+
+/// How `glow` combines its light with the layer, by name in
+/// [`crate::composite::OPERATIONS`]; the first is the default.
+pub(crate) const GLOW_OPERATIONS: &[&str] = &[
+    "add",
+    "normal",
+    "multiply",
+    "dissolve",
+    "screen",
+    "overlay",
+    "soft-light",
+    "hard-light",
+    "darken",
+    "lighten",
+    "difference",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+    "color-dodge",
+    "color-burn",
+    "exclusion",
+    "stencil-alpha",
+    "stencil-luma",
+    "silhouette-alpha",
+    "silhouette-luma",
+    "premultiplied-over",
+    "alpha-add",
+];
+
+/// `glow`'s steps: the light of the layer's bright parts ([`glow_light`]),
+/// or of its opaque ones with `based-on` `alpha` ([`glow_alpha_light`]),
+/// blurred by `radius` as a blurriness, times `intensity`, held to 0 to 1.
+/// Each straight colour channel at or past `threshold` gives its own light
+/// and one below gives none ([D123]). With `composite` `with-original` the
+/// light is laid over the layer by `operation`; with `behind-original` the
+/// layer is laid over the light by it; with `glow-only` the light is drawn
+/// alone. With `colors` `a-and-b` the light takes the colour its ramp
+/// gives at its level ([`GlowRamp`], [D137], [D140]).
+///
+/// [D123]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D123-a-glow-holds-each-colour-channel-against-its-threshold.md
+/// [D137]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D137-a-glow-may-light-in-its-own-a-and-b-colours.md
+/// [D140]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D140-a-glow-may-be-based-on-alpha.md
+pub(crate) fn glow_plan(values: &[ParamValue], space: &Space) -> Glow {
+    let (threshold, radius, intensity) = (number(values, 0), number(values, 1), number(values, 2));
+    let [x, y] = ways(choice(values, 8));
+    let composite = match choice(values, 9) {
+        1 => GlowComposite::GlowOnly,
+        2 => GlowComposite::BehindOriginal,
+        _ => GlowComposite::WithOriginal,
+    };
+    let operation = Operation::named(GLOW_OPERATIONS[choice(values, 10)])
+        .expect("every glow operation is a row of the operations");
+    let sigma = radius * SIGMA_PER_BLURRINESS;
+    let [sx, sy] = scales(space);
+    let based_on = match choice(values, 13) {
+        1 => GlowBase::Alpha,
+        _ => GlowBase::ColorChannels,
+    };
+    Glow {
+        based_on,
+        threshold,
+        blur: Blur::gaussian(
+            [
+                if x { sigma * sx } else { 0.0 },
+                if y { sigma * sy } else { 0.0 },
+            ],
+            Edges::Transparent,
+        ),
+        intensity,
+        composite,
+        operation,
+        colors: glow_colors(values),
+    }
+}
+
+/// The ways a glow's ramp loops, by name as `looping` lists them.
+pub(crate) const GLOW_LOOPING: &[&str] = &[
+    "triangle-a-b-a",
+    "triangle-b-a-b",
+    "sawtooth-a-b",
+    "sawtooth-b-a",
+];
+
+/// `glow`'s colours from its values: the ramp's after `intensity`, and
+/// `colors` and `looping` after the other choices.
+fn glow_colors(values: &[ParamValue]) -> GlowColors {
+    if choice(values, 11) == 0 {
+        return GlowColors::Original;
+    }
+    GlowColors::Ramp(GlowRamp {
+        a: rgb(values, 3),
+        b: rgb(values, 4),
+        looping: match choice(values, 12) {
+            1 => GlowLooping::TriangleFromB,
+            2 => GlowLooping::SawtoothAToB,
+            3 => GlowLooping::SawtoothBToA,
+            _ => GlowLooping::TriangleFromA,
+        },
+        loops: number(values, 5),
+        phase: number(values, 6) / 360.0,
+        midpoint: number(values, 7),
+    })
+}
+
+/// `glow`, see [`glow_plan`].
+pub(crate) fn glow(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    let Glow {
+        based_on,
+        threshold,
+        blur: spread,
+        intensity,
+        composite,
+        operation,
+        colors,
+    } = glow_plan(values, space);
+    // The parts that light, made from the layer as they are read: the
+    // layer is not copied first.
+    let source = pixels.data();
+    let mut light = Pixels::made(pixels.width(), pixels.height(), |i| match based_on {
+        GlowBase::ColorChannels => glow_light(source[i], threshold),
+        GlowBase::Alpha => glow_alpha_light(source[i], threshold),
+    });
+    blur(&mut light, &spread);
+    par::each(light.data_mut(), |_, p| {
+        *p = p.map(|c| (c * intensity).min(1.0));
+    });
+    if let GlowColors::Ramp(ramp) = colors {
+        par::each(light.data_mut(), |_, p| {
+            *p = glow_ramp_light(*p, &ramp, based_on);
+        });
+    }
+    match composite {
+        GlowComposite::GlowOnly => *pixels = light,
+        GlowComposite::BehindOriginal => {
+            operation.pixels(&mut light, pixels);
+            *pixels = light;
+        }
+        GlowComposite::WithOriginal => operation.pixels(pixels, &light),
+    }
+}
+
+/// The spread light `p` in the colour `ramp` gives at its level: the
+/// Rec. 709 luma of its premultiplied colour for a glow based on colour
+/// channels ([D137]), its alpha for one based on alpha ([D140]). The light
+/// is that colour times the level, its alpha kept. Equal A and B colours
+/// light every covered px in that colour, as bright as its level.
+///
+/// [D137]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D137-a-glow-may-light-in-its-own-a-and-b-colours.md
+/// [D140]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D140-a-glow-may-be-based-on-alpha.md
+pub(crate) fn glow_ramp_light(p: Pixel, ramp: &GlowRamp, based_on: GlowBase) -> Pixel {
+    let level = match based_on {
+        GlowBase::ColorChannels => LUMA[0] * p[0] + LUMA[1] * p[1] + LUMA[2] * p[2],
+        GlowBase::Alpha => p[3],
+    }
+    .clamp(0.0, 1.0);
+    if p[3] <= 0.0 || level <= 0.0 {
+        return [0.0; 4];
+    }
+    let [r, g, b] = ramp.at(level);
+    [r * level, g * level, b * level, p[3]]
+}
+
+/// The Rec. 709 luma weights of red, green and blue.
+const LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];
+
+/// The light premultiplied pixel `p` gives a glow based on alpha of
+/// `threshold`: the whole pixel where its alpha is at or past the
+/// threshold, and none where it is below or clear ([D140]). Its colours
+/// play no part in the test, so a dark opaque pixel lights as much as a
+/// bright one.
+///
+/// [D140]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D140-a-glow-may-be-based-on-alpha.md
+pub(crate) fn glow_alpha_light(p: Pixel, threshold: f32) -> Pixel {
+    match p[3] {
+        a if a > 0.0 && a >= threshold => p,
+        _ => [0.0; 4],
+    }
+}
+
+/// The light premultiplied pixel `p` gives a glow of `threshold`, After
+/// Effects' Glow Based On Color Channels: each channel whose straight value
+/// is at or past the threshold keeps its value and the others are 0, at
+/// the pixel's alpha where any channel gives light. So pure red glows red
+/// at any threshold up to 1, though its luma is 0.21, and a blue past the
+/// threshold in blue alone lights blue alone. A clear pixel, or one with
+/// no channel past the threshold, gives none.
+pub(crate) fn glow_light(p: Pixel, threshold: f32) -> Pixel {
+    let a = p[3];
+    if a <= 0.0 {
+        return [0.0; 4];
+    }
+    // Straight `p[c] / a` against the threshold, tested as a product so
+    // that the GPU, whose division may be off by an ulp, tests the same.
+    let lit = |c: usize| p[c] >= threshold * a;
+    let keep = |c: usize| if lit(c) { p[c] } else { 0.0 };
+    match (0..3).any(lit) {
+        true => [keep(0), keep(1), keep(2), a],
+        false => [0.0; 4],
+    }
+}
+
+/// `sharpen`'s plan: each pixel moved away from the mean of its four
+/// neighbours by `amount` of the difference, each channel held to 0 to 1
+/// and each colour to the alpha, a 3×3 unsharp mask in frame px; past the
+/// grid's edges a pixel stands for its missing neighbours.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sharpen {
+    /// How far a pixel moves, as a share of its difference from the mean;
+    /// nothing changes when not above 0.
+    pub amount: f32,
+}
+
+/// [`Sharpen`] from `sharpen`'s values.
+pub(crate) fn sharpen_plan(values: &[ParamValue], _: &Space) -> Sharpen {
+    Sharpen {
+        amount: number(values, 0) / 100.0,
+    }
+}
+
+/// `sharpen`, see [`Sharpen`].
+pub(crate) fn sharpen(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    let Sharpen { amount } = sharpen_plan(values, space);
+    if amount <= 0.0 {
+        return;
+    }
+    let source = pixels.clone();
+    let width = i64::from(source.width());
+    let row_width = usize::from(source.width());
+    par::rows(
+        pixels.data_mut(),
+        row_width,
+        || (),
+        |y, row, ()| {
+            let y = y as i64;
+            for (x, p) in row.iter_mut().enumerate() {
+                let x = x as i64;
+                let at = |dx: i64, dy: i64| {
+                    let (nx, ny) = (x + dx, y + dy);
+                    let inside =
+                        nx >= 0 && ny >= 0 && nx < width && ny < i64::from(source.height());
+                    if inside {
+                        source.get(nx, ny)
+                    } else {
+                        source.get(x, y)
+                    }
+                };
+                let around = [at(-1, 0), at(1, 0), at(0, -1), at(0, 1)];
+                let me = source.get(x, y);
+                for c in 0..4 {
+                    let mean = around.iter().map(|n| n[c]).sum::<f32>() / 4.0;
+                    p[c] = (me[c] + (me[c] - mean) * amount).clamp(0.0, 1.0);
+                }
+                let a = p[3];
+                for c in &mut p[..3] {
+                    *c = c.min(a);
+                }
+            }
+        },
+    );
+}
+
+/// `find-edges`' plan: each colour channel's slope across the 3×3 pixels
+/// around each pixel, by the Sobel operator scaled so that a step from 0 to
+/// 1 gives 1, and at most 1: light where the colour changes and black where
+/// it is even, or the inverse. Alpha stays, and `blend` of the layer as it
+/// was shows through. The pixels are the frame's; past the edges of the
+/// grid the edge pixels repeat.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FindEdges {
+    /// How much of the layer as it was shows through, 0 to 1.
+    pub blend: f32,
+    /// Whether edges are light on dark (`lines` `light-on-dark`), rather
+    /// than dark on light.
+    pub light: bool,
+}
+
+/// [`FindEdges`] from `find-edges`' values.
+pub(crate) fn find_edges_plan(values: &[ParamValue], _: &Space) -> FindEdges {
+    FindEdges {
+        blend: number(values, 0),
+        light: choice(values, 1) == 1,
+    }
+}
+
+/// `find-edges`, see [`FindEdges`].
+pub(crate) fn find_edges(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    let FindEdges { blend, light } = find_edges_plan(values, space);
+    let source = pixels.clone();
+    let (width, height) = (i64::from(source.width()), i64::from(source.height()));
+    for (i, p) in pixels.data_mut().iter_mut().enumerate() {
+        let (x, y) = (i as i64 % width, i as i64 / width);
+        let at = |dx: i64, dy: i64| {
+            source.get((x + dx).clamp(0, width - 1), (y + dy).clamp(0, height - 1))
+        };
+        let me = source.get(x, y);
+        let a = me[3];
+        for c in 0..3 {
+            let v = |dx, dy| at(dx, dy)[c];
+            let across =
+                (v(1, -1) + 2.0 * v(1, 0) + v(1, 1)) - (v(-1, -1) + 2.0 * v(-1, 0) + v(-1, 1));
+            let down =
+                (v(-1, 1) + 2.0 * v(0, 1) + v(1, 1)) - (v(-1, -1) + 2.0 * v(0, -1) + v(1, -1));
+            let edge = (across.hypot(down) / 4.0).min(1.0);
+            let line = if light { edge } else { 1.0 - edge };
+            // The colour channels stay premultiplied by the layer's alpha.
+            p[c] = line * a * (1.0 - blend) + me[c] * blend;
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/blur.rs"]
+mod tests;
+
+/// `simple-choker`'s plan: how far the matte's edge moves in, in px of the
+/// grid, and whether it moves out instead.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SimpleChoker {
+    /// How far the edge moves, in grid px, 0 or more: half the choke, times
+    /// the mean of the layer's two scales. The choke is the disc's width
+    /// across, not its radius: After Effects' Simple Choker moves a matte's
+    /// edge by half its choke, so a line narrower than the choke but under
+    /// a px of radius fades rather than vanishes.
+    pub radius: f32,
+    /// Whether the edge moves out (a negative choke), spreading the matte,
+    /// rather than in.
+    pub spread: bool,
+}
+
+/// [`SimpleChoker`] from `simple-choker`'s values.
+pub(crate) fn simple_choker_plan(values: &[ParamValue], space: &Space) -> SimpleChoker {
+    let choke = number(values, 0);
+    let [sx, sy] = scales(space);
+    SimpleChoker {
+        radius: choke.abs() / 2.0 * (sx + sy) / 2.0,
+        spread: choke < 0.0,
+    }
+}
+
+/// `simple-choker`: After Effects' Simple Choker, the layer's alpha eroded
+/// (or, spreading, dilated) by a disc as wide across as the choke, of
+/// [`SimpleChoker::radius`] grid px, a fractional
+/// radius a mix of the two whole discs either side of it. The straight
+/// colours stay where the alpha only shrinks; where it spreads, each
+/// colour is dilated with it. Past the grid's edges a pixel stands for
+/// its missing neighbours, so the frame's edge chokes nothing.
+pub(crate) fn simple_choker(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    let SimpleChoker { radius, spread } = simple_choker_plan(values, space);
+    if radius.is_nan() || radius <= 0.0 {
+        return;
+    }
+    let (width, height) = (usize::from(pixels.width()), usize::from(pixels.height()));
+    let whole = radius.floor();
+    let share = radius - whole;
+    let whole = whole as usize;
+    let channel = |c: usize| par::map(pixels.data(), |_, p: &[f32; 4]| p[c]);
+    // Each channel morphed by the discs either side of `radius`, mixed.
+    let morphed = |plane: &[f32]| -> Vec<f32> {
+        let lower = disc_morph(plane, width, height, whole, spread);
+        if share <= 0.0 {
+            return lower;
+        }
+        let upper = disc_morph(plane, width, height, whole + 1, spread);
+        par::map(&lower, |i, &l| l + (upper[i] - l) * share)
+    };
+    let alpha = morphed(&channel(3));
+    if !spread {
+        par::each_with(pixels.data_mut(), &alpha, |_, p, &a| {
+            let keep = if p[3] > 0.0 { (a / p[3]).min(1.0) } else { 0.0 };
+            *p = [p[0] * keep, p[1] * keep, p[2] * keep, a.min(p[3])];
+        });
+        return;
+    }
+    let colours: [Vec<f32>; 3] = std::array::from_fn(|c| morphed(&channel(c)));
+    par::each(pixels.data_mut(), |i, p| {
+        let a = alpha[i].clamp(0.0, 1.0);
+        *p = [
+            colours[0][i].min(a),
+            colours[1][i].min(a),
+            colours[2][i].min(a),
+            a,
+        ];
+    });
+}
+
+/// `plane`, `width` by `height`, eroded (each value the least within the
+/// disc of whole `radius` about it) or, with `dilate`, dilated (the
+/// largest). Rows past the edges repeat the edge row, columns the edge
+/// column. The disc is cut into rows, one window across for each, and
+/// each width of window is taken along every row at once (van Herk, Gil
+/// and Werman), so the cost grows with the radius, not its square.
+pub(crate) fn disc_morph(
+    plane: &[f32],
+    width: usize,
+    height: usize,
+    radius: usize,
+    dilate: bool,
+) -> Vec<f32> {
+    if radius == 0 || width == 0 || height == 0 {
+        return plane.to_vec();
+    }
+    let op = if dilate { f32::max } else { f32::min };
+    // The rows of the disc by their half widths.
+    let r = radius as i64;
+    let mut rows: Vec<(usize, Vec<i64>)> = Vec::new();
+    for dy in -r..=r {
+        let half = ((r * r - dy * dy) as f64).sqrt().floor() as usize;
+        match rows.iter_mut().find(|(h, _)| *h == half) {
+            Some((_, dys)) => dys.push(dy),
+            None => rows.push((half, vec![dy])),
+        }
+    }
+    let mut out = plane.to_vec();
+    for (half, dys) in rows {
+        let across = window_rows(plane, width, half, op);
+        par::rows(
+            &mut out,
+            width,
+            || (),
+            |y, row, ()| {
+                for &dy in &dys {
+                    let from = (y as i64 + dy).clamp(0, height as i64 - 1) as usize;
+                    let read = &across[from * width..(from + 1) * width];
+                    for (o, &v) in row.iter_mut().zip(read) {
+                        *o = op(*o, v);
+                    }
+                }
+            },
+        );
+    }
+    out
+}
+
+/// Each value of `plane`'s rows, `width` long, replaced by `op` over the
+/// window `half` either side of it along its row, the edge value standing
+/// for what lies past the edge.
+fn window_rows(plane: &[f32], width: usize, half: usize, op: fn(f32, f32) -> f32) -> Vec<f32> {
+    let mut out = plane.to_vec();
+    if half == 0 {
+        return out;
+    }
+    let span = 2 * half + 1;
+    par::rows(
+        &mut out,
+        width,
+        || (Vec::new(), Vec::new(), Vec::new()),
+        |y, row, (padded, ahead, behind): &mut (Vec<f32>, Vec<f32>, Vec<f32>)| {
+            let source = &plane[y * width..(y + 1) * width];
+            let n = width + 2 * half;
+            padded.clear();
+            padded.resize(half, source[0]);
+            padded.extend_from_slice(source);
+            padded.resize(n, source[width - 1]);
+            // Within blocks of `span`: `ahead` from each block's start up
+            // to the value, `behind` from the value to its block's end.
+            ahead.resize(n, 0.0);
+            behind.resize(n, 0.0);
+            for i in 0..n {
+                ahead[i] = match i % span {
+                    0 => padded[i],
+                    _ => op(ahead[i - 1], padded[i]),
+                };
+            }
+            for i in (0..n).rev() {
+                behind[i] = match i + 1 == n || (i + 1) % span == 0 {
+                    true => padded[i],
+                    false => op(behind[i + 1], padded[i]),
+                };
+            }
+            // The window from `x` to `x + span - 1` of `padded` spans at
+            // most two blocks: `behind` covers its part in the first,
+            // `ahead` its part in the second.
+            for (x, o) in row.iter_mut().enumerate() {
+                *o = op(behind[x], ahead[x + span - 1]);
+            }
+        },
+    );
+    out
+}
+
+/// Which morphological operation `minimax` runs over each pixel's window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MinimaxOperation {
+    /// Largest value in the window (dilation).
+    Maximum,
+    /// Least value in the window (erosion).
+    Minimum,
+    /// Full minimum pass followed by full maximum pass (opening).
+    MinimumThenMaximum,
+    /// Full maximum pass followed by full minimum pass (closing).
+    MaximumThenMinimum,
+}
+
+/// Which straight channels `minimax` morphs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MinimaxChannel {
+    /// Red, green and blue; alpha stays.
+    Color,
+    /// Alpha and red, green, blue.
+    AlphaAndColor,
+    /// Straight red only.
+    Red,
+    /// Straight green only.
+    Green,
+    /// Straight blue only.
+    Blue,
+    /// Alpha only; straight RGB stays.
+    Alpha,
+}
+
+/// `minimax`'s plan: separable box-window extrema along the active axes,
+/// in grid px.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Minimax {
+    /// Horizontal half-width of the window, in grid px (0 when inactive).
+    pub radius_x: f32,
+    /// Vertical half-height of the window, in grid px (0 when inactive).
+    pub radius_y: f32,
+    /// Which extremum sequence to apply.
+    pub operation: MinimaxOperation,
+    /// Which channel or channels to morph.
+    pub channel: MinimaxChannel,
+    /// How out-of-bounds neighbours behave.
+    pub edges: Edges,
+}
+
+/// [`Minimax`] from `minimax`'s values in `space`.
+pub(crate) fn minimax_plan(values: &[ParamValue], space: &Space) -> Minimax {
+    let radius = number(values, 0).max(0.0);
+    let operation = match choice(values, 1) {
+        1 => MinimaxOperation::Minimum,
+        2 => MinimaxOperation::MinimumThenMaximum,
+        3 => MinimaxOperation::MaximumThenMinimum,
+        _ => MinimaxOperation::Maximum,
+    };
+    let channel = match choice(values, 2) {
+        1 => MinimaxChannel::AlphaAndColor,
+        2 => MinimaxChannel::Red,
+        3 => MinimaxChannel::Green,
+        4 => MinimaxChannel::Blue,
+        5 => MinimaxChannel::Alpha,
+        _ => MinimaxChannel::Color,
+    };
+    let [x, y] = ways(choice(values, 3));
+    let edges = Edges::from_choice(choice(values, 4));
+    let [sx, sy] = scales(space);
+    Minimax {
+        radius_x: if x { radius * sx } else { 0.0 },
+        radius_y: if y { radius * sy } else { 0.0 },
+        operation,
+        channel,
+        edges,
+    }
+}
+
+/// Scratch vectors reused by each worker task in [`morph_line`].
+#[derive(Default)]
+struct MorphScratch {
+    padded: Vec<f32>,
+    ahead: Vec<f32>,
+    behind: Vec<f32>,
+}
+
+/// Replaces each element of `line` with `op` over the 1D window of radius
+/// `radius` (`floor(radius)` linearly blended toward `floor(radius) + 1`),
+/// using the van Herk–Gil–Werman sliding extremum in O(N) time.
+fn morph_line(
+    line: &mut [f32],
+    radius: f32,
+    op: fn(f32, f32) -> f32,
+    edges: Edges,
+    scratch: &mut MorphScratch,
+) {
+    let n = line.len();
+    if n == 0 || !radius.is_finite() || radius <= 0.0 {
+        return;
+    }
+    if line.iter().all(|v| v.to_bits() == 0) {
+        return;
+    }
+    let whole_f = radius.floor();
+    let share = radius - whole_f;
+    // When `whole >= n`, every window (and `whole + 1`) covers the entire
+    // line plus out-of-bounds values on both sides, so every element takes the
+    // global extremum without allocating a large padded buffer.
+    if whole_f >= n as f32 {
+        let init = match edges {
+            Edges::Transparent => 0.0,
+            Edges::Repeat => line[0],
+        };
+        let extremum = line.iter().copied().fold(init, op);
+        line.fill(extremum);
+        return;
+    }
+    let whole = whole_f as usize;
+    let pad = whole + 1;
+    let (left_edge, right_edge) = match edges {
+        Edges::Transparent => (0.0, 0.0),
+        Edges::Repeat => (line[0], line[n - 1]),
+    };
+    let padded = &mut scratch.padded;
+    padded.clear();
+    padded.resize(pad, left_edge);
+    padded.extend_from_slice(line);
+    padded.resize(n + 2 * pad, right_edge);
+
+    if whole == 0 {
+        for (i, out) in line.iter_mut().enumerate() {
+            let lo = padded[i + 1];
+            let hi = op(op(lo, padded[i]), padded[i + 2]);
+            *out = lo + (hi - lo) * share;
+        }
+        return;
+    }
+
+    let span = 2 * whole + 1;
+    let core = &padded[1..n + 2 * whole + 1];
+    let m = core.len();
+    let ahead = &mut scratch.ahead;
+    let behind = &mut scratch.behind;
+    ahead.resize(m, 0.0);
+    behind.resize(m, 0.0);
+    for i in 0..m {
+        ahead[i] = match i % span {
+            0 => core[i],
+            _ => op(ahead[i - 1], core[i]),
+        };
+    }
+    for i in (0..m).rev() {
+        behind[i] = match i + 1 == m || (i + 1) % span == 0 {
+            true => core[i],
+            false => op(behind[i + 1], core[i]),
+        };
+    }
+    for (i, out) in line.iter_mut().enumerate() {
+        let lo = op(behind[i], ahead[i + span - 1]);
+        *out = if share <= 0.0 {
+            lo
+        } else {
+            let hi = op(op(lo, padded[i]), padded[i + 2 * whole + 2]);
+            lo + (hi - lo) * share
+        };
+    }
+}
+
+/// Applies `op` separably along rows then columns of a `width × height` plane.
+#[allow(clippy::too_many_arguments)]
+fn morph_plane(
+    plane: &mut [f32],
+    width: usize,
+    height: usize,
+    radius_x: f32,
+    radius_y: f32,
+    op: fn(f32, f32) -> f32,
+    edges: Edges,
+    bands: &mut Vec<f32>,
+) {
+    if radius_x > 0.0 {
+        par::rows(plane, width, MorphScratch::default, |_, row, scratch| {
+            morph_line(row, radius_x, op, edges, scratch);
+        });
+    }
+    if radius_y > 0.0 {
+        let held = par::columns_holding(plane, width, |v| v.to_bits() != 0);
+        bands.resize(width * height, 0.0);
+        par::columns_in(
+            plane,
+            width,
+            height,
+            bands,
+            |x| held[x],
+            MorphScratch::default,
+            |column, scratch| morph_line(column, radius_y, op, edges, scratch),
+        );
+    }
+}
+
+/// `minimax`, see [`Minimax`]. Operates on straight channel values over a
+/// separable `(2r_x + 1) × (2r_y + 1)` box window and re-premultiplies by the
+/// resulting alpha.
+pub(crate) fn minimax(pixels: &mut Pixels, values: &[ParamValue], space: &Space) {
+    let plan = minimax_plan(values, space);
+    if !plan.radius_x.is_finite()
+        || !plan.radius_y.is_finite()
+        || (plan.radius_x <= 0.0 && plan.radius_y <= 0.0)
+    {
+        return;
+    }
+    let (width, height) = (usize::from(pixels.width()), usize::from(pixels.height()));
+    if width == 0 || height == 0 {
+        return;
+    }
+    let ops: &[fn(f32, f32) -> f32] = match plan.operation {
+        MinimaxOperation::Maximum => &[f32::max],
+        MinimaxOperation::Minimum => &[f32::min],
+        MinimaxOperation::MinimumThenMaximum => &[f32::min, f32::max],
+        MinimaxOperation::MaximumThenMinimum => &[f32::max, f32::min],
+    };
+    let mut bands = Vec::new();
+    let run = |mut plane: Vec<f32>, bands: &mut Vec<f32>| -> Vec<f32> {
+        for &op in ops {
+            morph_plane(
+                &mut plane,
+                width,
+                height,
+                plan.radius_x,
+                plan.radius_y,
+                op,
+                plan.edges,
+                bands,
+            );
+        }
+        plane
+    };
+    let straight_channel = |c: usize| -> Vec<f32> {
+        par::map(pixels.data(), |_, p: &[f32; 4]| {
+            let a = p[3];
+            if a > 0.0 {
+                (p[c] / a).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        })
+    };
+    match plan.channel {
+        MinimaxChannel::Color => {
+            let channels: [Vec<f32>; 3] =
+                std::array::from_fn(|c| run(straight_channel(c), &mut bands));
+            par::each(pixels.data_mut(), |i, p| {
+                let a = p[3].clamp(0.0, 1.0);
+                *p = [
+                    channels[0][i] * a,
+                    channels[1][i] * a,
+                    channels[2][i] * a,
+                    p[3],
+                ];
+            });
+        }
+        MinimaxChannel::AlphaAndColor => {
+            let channels: [Vec<f32>; 3] =
+                std::array::from_fn(|c| run(straight_channel(c), &mut bands));
+            let alpha = run(
+                par::map(pixels.data(), |_, p: &[f32; 4]| p[3].clamp(0.0, 1.0)),
+                &mut bands,
+            );
+            par::each(pixels.data_mut(), |i, p| {
+                let a = alpha[i].clamp(0.0, 1.0);
+                *p = [
+                    channels[0][i] * a,
+                    channels[1][i] * a,
+                    channels[2][i] * a,
+                    a,
+                ];
+            });
+        }
+        MinimaxChannel::Red | MinimaxChannel::Green | MinimaxChannel::Blue => {
+            let c = match plan.channel {
+                MinimaxChannel::Red => 0,
+                MinimaxChannel::Green => 1,
+                MinimaxChannel::Blue => 2,
+                _ => unreachable!("handled above"),
+            };
+            let morphed = run(straight_channel(c), &mut bands);
+            par::each_with(pixels.data_mut(), &morphed, |_, p, &v| {
+                p[c] = v * p[3].clamp(0.0, 1.0);
+            });
+        }
+        MinimaxChannel::Alpha => {
+            let alpha = run(
+                par::map(pixels.data(), |_, p: &[f32; 4]| p[3].clamp(0.0, 1.0)),
+                &mut bands,
+            );
+            par::each_with(pixels.data_mut(), &alpha, |_, p, &a| {
+                let new_a = a.clamp(0.0, 1.0);
+                let old_a = p[3];
+                if old_a > 0.0 {
+                    let scale = new_a / old_a;
+                    *p = [
+                        (p[0] * scale).clamp(0.0, new_a),
+                        (p[1] * scale).clamp(0.0, new_a),
+                        (p[2] * scale).clamp(0.0, new_a),
+                        new_a,
+                    ];
+                } else {
+                    *p = [0.0, 0.0, 0.0, new_a];
+                }
+            });
+        }
+    }
+}

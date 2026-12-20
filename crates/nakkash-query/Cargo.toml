@@ -1,0 +1,31 @@
+[package]
+name = "nakkash-query"
+description = "Answers questions about a nakkash scene as numbers: the standard checks and where things are at a given time."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+strum.workspace = true
+kurbo.workspace = true
+rustc-hash.workspace = true
+nakkash-format = { path = "../nakkash-format" }
+# The threads the process works on (`--threads`).
+nakkash-machine = { path = "../nakkash-machine" }
+nakkash-scene = { path = "../nakkash-scene" }
+tracing.workspace = true
+
+[dev-dependencies]
+rstest.workspace = true
+proptest.workspace = true
+pretty_assertions.workspace = true
+insta.workspace = true
+nakkash-text = { path = "../nakkash-text" }
+# Applies fix hints as edit lines, as an agent does.
+nakkash-edit = { path = "../nakkash-edit" }
+
+[lints]
+workspace = true

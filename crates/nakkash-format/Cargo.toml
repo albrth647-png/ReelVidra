@@ -1,0 +1,35 @@
+[package]
+name = "nakkash-format"
+description = "The nakkash scene format: parsing, validation, shorthand units and the one diagnostic type."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+derive_more.workspace = true
+indexmap.workspace = true
+jsonc-parser.workspace = true
+kurbo.workspace = true
+libm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+sha2.workspace = true
+similar.workspace = true
+strum.workspace = true
+winnow.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+rstest.workspace = true
+insta.workspace = true
+proptest.workspace = true
+# Line diffs of the text an edit is written over.
+similar = { workspace = true, features = ["text"] }
+
+[lints]
+workspace = true
