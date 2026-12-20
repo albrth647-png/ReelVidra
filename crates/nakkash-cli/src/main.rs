@@ -514,6 +514,9 @@ enum Command {
         /// (D230).
         #[arg(long, value_name = "LAYER")]
         duck: Option<String>,
+        /// Run QC on the rendered video and fail if it does not pass.
+        #[arg(long)]
+        qc: bool,
     },
     /// Compare a scene with a reference render's frames: the error where the
     /// scene draws, and over everything it draws in the compared frames.
@@ -1058,6 +1061,7 @@ fn main() -> ExitCode {
             lufs,
             true_peak,
             duck,
+            qc,
         } => commands::render::Encoding::named(
             codec.as_deref(),
             video_quality.as_deref(),
@@ -1078,6 +1082,7 @@ fn main() -> ExitCode {
                     duck,
                 },
                 commands::render::Backend::from_flag(gpu),
+                qc,
             )
         }),
         Command::Diff {

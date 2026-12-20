@@ -257,6 +257,7 @@ pub fn run(
     encoding: Encoding,
     mastering: Mastering,
     backend: Backend,
+    qc: bool,
 ) -> Result<ExitCode> {
     let Some(out) = out else {
         let mut session = Session::open(path)?;
@@ -324,6 +325,17 @@ pub fn run(
         true => {
             let written = video(&session, frames, options, out, encoding, mastering)?;
             println!("{written}");
+            if qc {
+                let qc_args = super::qc::Args {
+                    video: out.to_path_buf(),
+                    scene: Some(path.to_path_buf()),
+                    json: false,
+                };
+                let code = super::qc::run(&qc_args)?;
+                if code != ExitCode::SUCCESS {
+                    return Ok(code);
+                }
+            }
             Ok(ExitCode::SUCCESS)
         }
         false => pictures(&session, frames, options, out),
