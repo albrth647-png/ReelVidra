@@ -24,6 +24,7 @@ pub mod ml;
 pub mod assets;
 pub mod product;
 pub mod probe;
+pub mod sheet;
 pub mod qc;
 pub mod reduce;
 pub mod render;

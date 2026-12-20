@@ -288,6 +288,17 @@ enum Command {
         #[command(subcommand)]
         command: commands::product::ProductCommand,
     },
+    /// Render a handful of evenly spaced frames of a scene.
+    Sheet {
+        /// Path to the scene file.
+        scene: PathBuf,
+        /// How many frames to render.
+        #[arg(long, value_name = "N", default_value_t = 9)]
+        frames: u32,
+        /// Directory to write the frames into.
+        #[arg(long, value_name = "DIR", required = true)]
+        out: PathBuf,
+    },
     /// Run an agent on every brief of a set and record what each run cost
     /// and what `check` finds in the scene it wrote; scores nothing.
     Bench {
@@ -839,7 +850,7 @@ impl Command {
             Command::Ml { command } => command.file(),
             Command::Skill { command } => return command.file(),
             Command::Fuzz { command } => return command.file(),
-            Command::Probe | Command::Codecs { .. } | Command::Assets { .. } | Command::Product { .. } => return None,
+            Command::Probe | Command::Codecs { .. } | Command::Assets { .. } | Command::Product { .. } | Command::Sheet { .. } => return None,
         })
     }
 }
@@ -984,6 +995,11 @@ fn main() -> ExitCode {
             json,
         }),
         Command::Assets { action } => action.run(),
+        Command::Sheet { scene, frames, out } => commands::sheet::run(&commands::sheet::Args {
+            scene,
+            frames,
+            out,
+        }),
         Command::Product { command } => command.run(),
         Command::Bench {
             briefs,
