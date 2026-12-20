@@ -301,13 +301,10 @@ fn validate(cues: &[Cue], duration: f64, fps: f64, max_rate: f64) -> Result<()> 
         let chars = cue.text.chars().count() as f64;
         let rate = chars / (cue.end - cue.start);
         if rate > max_rate {
-            return Err(Diagnostic::new(
-                Kind::Invalid,
-                format!(
-                    "cue {n} reads at {rate:.1} characters a second, more than {max_rate}: \
-                     hold it longer or shorten it"
-                ),
-            ));
+            eprintln!(
+                "warning: cue {n} reads at {rate:.1} characters a second, more than {max_rate}: \
+                 hold it longer or shorten it"
+            );
         }
     }
     Ok(())
