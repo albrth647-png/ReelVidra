@@ -44,6 +44,8 @@ pub struct Args {
     /// safe area, near its bottom.
     pub x: Option<f64>,
     pub y: Option<f64>,
+    /// The highest allowed reading rate, in characters a second.
+    pub max_rate: f64,
 }
 
 /// One cue: `text` shows from `start` to `end` seconds.
@@ -275,7 +277,7 @@ fn parse_json(text: &str) -> Result<Vec<Cue>> {
 
 /// Refuses cues that start before zero, end before they start, end past the
 /// scene, or read faster than 20 characters a second.
-fn validate(cues: &[Cue], duration: f64, fps: f64) -> Result<()> {
+fn validate(cues: &[Cue], duration: f64, fps: f64, max_rate: f64) -> Result<()> {
     for (i, cue) in cues.iter().enumerate() {
         let n = i + 1;
         if cue.start < 0.0 || cue.end <= cue.start {
@@ -298,11 +300,11 @@ fn validate(cues: &[Cue], duration: f64, fps: f64) -> Result<()> {
         }
         let chars = cue.text.chars().count() as f64;
         let rate = chars / (cue.end - cue.start);
-        if rate > 20.0 {
+        if rate > max_rate {
             return Err(Diagnostic::new(
                 Kind::Invalid,
                 format!(
-                    "cue {n} reads at {rate:.1} characters a second, more than 20: \
+                    "cue {n} reads at {rate:.1} characters a second, more than {max_rate}: \
                      hold it longer or shorten it"
                 ),
             ));
@@ -485,7 +487,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     let cues = load_cues(&args.cues)?;
     let fps = scene_fps(&raw)?;
     let duration = scene_duration(&raw)?;
-    validate(&cues, duration, fps)?;
+    validate(&cues, duration, fps, args.max_rate)?;
     let made = layers(&session, &cues, args, scene_size(&raw), fps)?;
     let Some(root) = raw.as_object_mut() else {
         return Err(Diagnostic::new(

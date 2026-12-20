@@ -123,7 +123,8 @@ jobs:
         run: |
           nakkash captions build/scene.json \
             --cues work/captions.json \
-            --platform tiktok
+            --platform tiktok \
+            --max-cps 22
 
       - name: Fetch H.264 codec
         run: nakkash codecs fetch

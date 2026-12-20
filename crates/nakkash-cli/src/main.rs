@@ -159,6 +159,9 @@ enum Command {
         /// The centre of the captions, in px.
         #[arg(long, value_name = "PX")]
         y: Option<f64>,
+        /// The highest allowed reading rate, in characters a second.
+        #[arg(long, value_name = "N", default_value_t = 20.0)]
+        max_cps: f64,
     },
     /// Show where layers are at one moment.
     At {
@@ -1032,6 +1035,7 @@ fn main() -> ExitCode {
             accent,
             x,
             y,
+            max_cps,
         } => commands::captions::run(&commands::captions::Args {
             scene,
             cues,
@@ -1042,6 +1046,7 @@ fn main() -> ExitCode {
             accent,
             x,
             y,
+            max_rate: max_cps,
         }),
         Command::At { scene, time, ids } => commands::at::run(&scene, &time, &ids),
         Command::Edit { scene, lines } => match commands::instance::is_instance(&scene) {
