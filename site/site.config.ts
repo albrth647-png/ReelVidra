@@ -127,6 +127,11 @@ export const indexed: Record<
     lead: "Dated implementation plans, one per slice of work, written before the work began. They record how each part was built and why; the design documents and the decisions say how nakkash works now. Plans before 2026-11-17 use the project's earlier name, motion.",
     search: false,
   },
+  "docs/audit": {
+    title: "Audit",
+    lead: "Advanced audit of the nakkash engine against the explainer-video reference.",
+    search: false,
+  },
 };
 
 /**
