@@ -190,3 +190,27 @@ fn a_spectrum_stands_along_the_mask_it_follows() {
     assert!((55..=80).contains(&band), "{band} px right of the outline");
     assert_eq!(lit(0, 100, 0, 100), band, "nothing else draws");
 }
+
+#[test]
+fn a_voice_layer_ducks_the_other_audio_layers() {
+    let dir = folder("duck");
+    let path = dir.join("scene.json");
+    let scene = r#"{"nakkash":1,"fps":10,"dur":"2s","layers":[
+      {"id":"music","audio":"tone.wav","volume":0.25},
+      {"id":"voice","audio":"tone.wav","volume":0.5}]}"#;
+    std::fs::write(&path, scene).unwrap();
+    let session = Session::open(&path).unwrap();
+    let settings = nakkash_audio::duck::Ducking::default();
+    let ducked = session.mix_ducked(0.0..20.0, "voice", &settings).unwrap();
+    let plain = session.mix(0.0..20.0).unwrap();
+    // Both are 1 kHz sines, at their peak at sample RATE / 2 + 12: half a
+    // second in, the attack is over and the music sits at the depth.
+    let peak = RATE / 2 + 12;
+    let depth = 10.0_f64.powf(settings.depth_db / 20.0);
+    let expected = 0.5 + 0.125 * depth;
+    assert!((f64::from(plain.channels()[0][peak]) - 0.625).abs() < 0.01);
+    assert!((f64::from(ducked.channels()[0][peak]) - expected).abs() < 0.01);
+    // A layer id no audio layer has leaves the mix as it is.
+    let absent = session.mix_ducked(0.0..20.0, "absent", &settings).unwrap();
+    assert_eq!(absent, plain);
+}
