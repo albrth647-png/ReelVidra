@@ -819,7 +819,7 @@ fn main() -> ExitCode {
             json,
         } => match commands::instance::is_instance(&scene) {
             true => commands::instance::check(&scene, json),
-            false => commands::check::run(&scene, baseline.as_deref(), strict),
+            false => commands::check::run(&scene, baseline.as_deref(), strict, json),
         },
         Command::Migrate { instance, dry_run } => commands::instance::migrate(&instance, dry_run),
         Command::Brief { scene, json } => commands::brief::run(&scene, json),
