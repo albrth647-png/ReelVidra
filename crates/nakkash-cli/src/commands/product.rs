@@ -20,6 +20,14 @@ pub enum ProductCommand {
         /// Path to the job JSON.
         job: PathBuf,
     },
+    /// Build a scene JSON from a product job.
+    Build {
+        /// Path to the job JSON.
+        job: PathBuf,
+        /// Where to write the scene JSON.
+        #[arg(long, value_name = "FILE", required = true)]
+        out: PathBuf,
+    },
 }
 
 impl ProductCommand {
@@ -27,6 +35,7 @@ impl ProductCommand {
         match self {
             ProductCommand::Validate { job } => validate(job),
             ProductCommand::Beats { job } => beats(job),
+            ProductCommand::Build { job, out } => build(job, out),
         }
     }
 }
@@ -84,5 +93,31 @@ fn beats(job: &PathBuf) -> Result<ExitCode> {
     for (id, s, e) in beats {
         println!("{id}: {:.2}s - {:.2}s", s * dur, e * dur);
     }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn build(job: &PathBuf, out: &PathBuf) -> Result<ExitCode> {
+    let text = fs::read_to_string(job).map_err(|e| Diagnostic::io("read", job, &e))?;
+    let v: Value = serde_json::from_str(&text)
+        .map_err(|e| Diagnostic::new(Kind::Invalid, format!("bad JSON: {e}")))?;
+    let title = v.get("title").and_then(|x| x.as_str()).unwrap_or("Product");
+    let dur = v.get("duration").and_then(|x| x.as_f64()).unwrap_or(20.0);
+    let fps = 30.0;
+    let scene = serde_json::json!({
+        "nakkash": 1,
+        "size": "1080x1920",
+        "fps": fps,
+        "dur": format!("{:.0}f", dur * fps),
+        "bg": "#000000",
+        "layers": [
+            {"id": "title", "text": title, "font": "Inter 64 800", "fill": "#FFFFFF", "at": "center 400"}
+        ]
+    });
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent).map_err(|e| Diagnostic::io("create", parent, &e))?;
+    }
+    fs::write(out, serde_json::to_string_pretty(&scene).unwrap())
+        .map_err(|e| Diagnostic::io("write", out, &e))?;
+    println!("product: built {}", out.display());
     Ok(ExitCode::SUCCESS)
 }
