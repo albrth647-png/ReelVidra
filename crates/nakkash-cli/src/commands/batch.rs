@@ -199,7 +199,14 @@ fn make(
         ..RenderOptions::default()
     };
     let file = out.join(format!("{}.{extension}", variant.id));
-    let written = video(&session, frames, options, &file, encoding, Mastering::default())?;
+    let written = video(
+        &session,
+        frames,
+        options,
+        &file,
+        encoding,
+        Mastering::default(),
+    )?;
     Ok(Outcome::Rendered {
         written,
         scene,

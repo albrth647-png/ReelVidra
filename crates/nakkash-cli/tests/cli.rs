@@ -1509,7 +1509,13 @@ fn assets_prepare_rejects_path_traversal() {
 
 #[test]
 fn assets_prepare_rejects_http_url() {
-    let out = nakkash(&["assets", "prepare", "http://example.com/x.png", "--out", "/tmp/x.png"]);
+    let out = nakkash(&[
+        "assets",
+        "prepare",
+        "http://example.com/x.png",
+        "--out",
+        "/tmp/x.png",
+    ]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
 
@@ -1523,7 +1529,14 @@ fn sheet_rejects_zero_frames() {
 fn sheet_renders_frames_for_launch() {
     let dir = scratch("sheet-launch");
     let out = dir.join("frames");
-    let run = nakkash(&["sheet", LAUNCH, "--frames", "2", "--out", out.to_str().unwrap()]);
+    let run = nakkash(&[
+        "sheet",
+        LAUNCH,
+        "--frames",
+        "2",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     assert!(stdout(&run).contains("sheet:"), "{}", stdout(&run));
 }
@@ -1536,13 +1549,23 @@ fn preview_missing_scene_exits_nonzero() {
 
 #[test]
 fn voice_missing_input_exits_nonzero() {
-    let out = nakkash(&["voice", "/definitely/not/here.txt", "--out", "/tmp/voice.wav"]);
+    let out = nakkash(&[
+        "voice",
+        "/definitely/not/here.txt",
+        "--out",
+        "/tmp/voice.wav",
+    ]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
 
 #[test]
 fn captions_missing_input_exits_nonzero() {
-    let out = nakkash(&["captions", "/definitely/not/here.srt", "--out", "/tmp/captions.json"]);
+    let out = nakkash(&[
+        "captions",
+        "/definitely/not/here.srt",
+        "--out",
+        "/tmp/captions.json",
+    ]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
 
