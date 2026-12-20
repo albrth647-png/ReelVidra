@@ -36,7 +36,9 @@ fn a_master_shorter_than_the_key_is_padded_with_the_keys_own_samples() {
     assert_eq!(out.frames(), key.frames());
     let tail = (0.4 * f64::from(MIX_RATE)) as usize;
     let last = (0.7 * f64::from(MIX_RATE)) as usize;
-    assert!((rms(out.channels()[0], tail, last) - rms(key.channels()[0], tail, last)).abs() < 0.02);
+    let heard = rms(&out.channels()[0], tail, last);
+    let own = rms(&key.channels()[0], tail, last);
+    assert!((heard - own).abs() < 0.02, "{heard} {own}");
 }
 
 fn silent(seconds: f64) -> Sound {
@@ -92,8 +94,8 @@ fn the_master_recovers_after_the_key_stops() {
         let from = (start * f64::from(MIX_RATE)) as usize;
         let to = (end * f64::from(MIX_RATE)) as usize;
         (
-            rms(out.channels()[0], from, to),
-            rms(flat.channels()[0], from, to),
+            rms(&out.channels()[0], from, to),
+            rms(&flat.channels()[0], from, to),
         )
     };
     let (ducked, normal) = at(0.3, 0.45);
