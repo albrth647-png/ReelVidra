@@ -120,13 +120,19 @@ jobs:
             --job reelvidra_q20i/job.json \
             --nakkash-root "$PWD"
 
+      - name: Add captions (nakkash)
+        run: |
+          ./target/release/nakkash captions build/scene.json \
+            --cues work/captions.json \
+            --platform tiktok
+
       - name: Fetch H.264 codec
         run: ./target/release/nakkash codecs fetch
 
       - name: Check scene (nakkash check)
         run: |
-          set -o pipefail
-          ./target/release/nakkash check build/scene.json 2>&1 | tee work/check.txt
+          set -euo pipefail
+          ./target/release/nakkash check build/scene.json --strict 2>&1 | tee work/check.txt
 
       - name: Render video (H.264 + AAC in Rust, mastered to -14 LUFS)
         run: |

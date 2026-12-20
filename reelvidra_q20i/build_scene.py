@@ -1138,7 +1138,9 @@ def main() -> None:
             layer["offset"] = time_s(start)
         root_layers.append(layer)
     root_layers += build_dips()
-    root_layers += build_captions(work / "captions.json")
+    # Captions are added by `nakkash captions` (D232) after this scene is
+    # written, so they are measured in nakkash's own fonts and validated by
+    # `check` instead of being baked in Python.
     # The mastered mix, played by nakkash as an audio layer: the render
     # encodes its AAC and masters it with no ffmpeg step.
     mix = work / "mix.wav"

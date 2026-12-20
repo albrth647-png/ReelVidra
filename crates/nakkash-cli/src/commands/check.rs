@@ -12,14 +12,22 @@ use super::print_new;
 /// that break its slots' contracts are printed first, as warnings. With a `baseline`, an earlier
 /// version of the scene, only what the baseline does not already have is
 /// printed and counted.
-pub fn run(path: &Path, baseline: Option<&Path>) -> Result<ExitCode> {
+pub fn run(path: &Path, baseline: Option<&Path>, strict: bool) -> Result<ExitCode> {
     let session = Session::open(path)?;
     for problem in nakkash_engine::instance::own_problems(&session) {
         println!("{problem}");
     }
     let report = full_session(&session)?;
     let base = baseline.map(full).transpose()?.unwrap_or_default();
-    Ok(print_new(report, &base))
+    let has_warnings = report
+        .violations
+        .iter()
+        .any(|v| v.severity == nakkash_engine::Severity::Warning);
+    let code = print_new(report, &base);
+    if strict && has_warnings && code == ExitCode::SUCCESS {
+        return Ok(ExitCode::from(1));
+    }
+    Ok(code)
 }
 
 /// The scene's rules, its pixel gates, then its audio report ([D231]).

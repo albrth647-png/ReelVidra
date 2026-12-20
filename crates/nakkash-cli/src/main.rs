@@ -123,6 +123,9 @@ enum Command {
         /// edits: print only what it does not already have.
         #[arg(long, value_name = "SCENE")]
         baseline: Option<PathBuf>,
+        /// Treat warnings as errors: exit 1 when the report has a warning.
+        #[arg(long)]
+        strict: bool,
         /// For an instance: print its problems as JSON objects, with what
         /// was measured, the limit and a hint, beside the check.
         #[arg(long)]
@@ -812,10 +815,11 @@ fn main() -> ExitCode {
         Command::Check {
             scene,
             baseline,
+            strict,
             json,
         } => match commands::instance::is_instance(&scene) {
             true => commands::instance::check(&scene, json),
-            false => commands::check::run(&scene, baseline.as_deref()),
+            false => commands::check::run(&scene, baseline.as_deref(), strict),
         },
         Command::Migrate { instance, dry_run } => commands::instance::migrate(&instance, dry_run),
         Command::Brief { scene, json } => commands::brief::run(&scene, json),
