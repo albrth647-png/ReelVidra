@@ -80,7 +80,14 @@ fn the_master_recovers_after_the_key_stops() {
     let master = tone(2.0, 0.25, 300.0);
     let settings = Ducking::default();
     let out = duck(&key, &master, &settings);
-    let flat = duck(&key, &master, &Ducking { depth_db: 0.0, ..settings });
+    let flat = duck(
+        &key,
+        &master,
+        &Ducking {
+            depth_db: 0.0,
+            ..settings
+        },
+    );
     let at = |start: f64, end: f64| {
         let from = (start * f64::from(MIX_RATE)) as usize;
         let to = (end * f64::from(MIX_RATE)) as usize;
@@ -92,14 +99,24 @@ fn the_master_recovers_after_the_key_stops() {
     let (ducked, normal) = at(0.3, 0.45);
     assert!(ducked < normal * 0.9, "{ducked} {normal}");
     let (recovered, still) = at(1.5, 1.9);
-    assert!((recovered - still).abs() < still * 0.03, "{recovered} {still}");
+    assert!(
+        (recovered - still).abs() < still * 0.03,
+        "{recovered} {still}"
+    );
 }
 
 #[test]
 fn zero_depth_sums_key_and_master_unchanged() {
     let key = tone(0.5, 0.2, 800.0);
     let master = tone(0.5, 0.1, 200.0);
-    let out = duck(&key, &master, &Ducking { depth_db: 0.0, ..Ducking::default() });
+    let out = duck(
+        &key,
+        &master,
+        &Ducking {
+            depth_db: 0.0,
+            ..Ducking::default()
+        },
+    );
     for ((o, k), m) in out.channels()[0]
         .iter()
         .zip(&key.channels()[0])

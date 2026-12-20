@@ -54,12 +54,13 @@ pub fn duck(key: &Sound, master: &Sound, settings: &Ducking) -> Sound {
     let mut gains = Vec::with_capacity(length);
     for n in 0..length {
         let mono = match key.frames() > n {
-            true => key
-                .channels()
-                .iter()
-                .map(|channel| f64::from(channel[n]))
-                .sum::<f64>()
-                / key_count,
+            true => {
+                key.channels()
+                    .iter()
+                    .map(|channel| f64::from(channel[n]))
+                    .sum::<f64>()
+                    / key_count
+            }
             false => 0.0,
         };
         power += (mono * mono - power) * level_step;

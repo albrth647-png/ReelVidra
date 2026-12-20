@@ -130,11 +130,9 @@ impl Mastering {
     fn mix(self, session: &Session, frames: Range<u32>) -> Result<nakkash_audio::Sound> {
         let range = f64::from(frames.start)..f64::from(frames.end);
         let mix = match &self.duck {
-            Some(voice) => session.mix_ducked(
-                range,
-                voice,
-                &nakkash_audio::duck::Ducking::default(),
-            )?,
+            Some(voice) => {
+                session.mix_ducked(range, voice, &nakkash_audio::duck::Ducking::default())?
+            }
             None => session.mix(range)?,
         };
         Ok(self.apply(mix))
