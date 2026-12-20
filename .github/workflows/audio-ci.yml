@@ -30,6 +30,6 @@ jobs:
       - name: Tests and coverage (80% lines)
         run: cargo llvm-cov nextest --locked -p nakkash-audio -p nakkash-encode --fail-under-lines 80
       - name: Fetch codecs
-        run: cargo run --locked -p nakkash-cli -- codecs fetch
+        run: cargo run --locked -p nakkash-cli --bin nakkash -- codecs fetch
       - name: CLI tests
         run: cargo nextest run --locked -p nakkash-cli
