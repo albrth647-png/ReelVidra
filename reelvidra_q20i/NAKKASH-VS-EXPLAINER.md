@@ -257,6 +257,7 @@ QC por frames (negros, congelados, hook, cambios de escena) añadido a
 Workflow `release-nakkash.yml` añadido (binario precompilado).
 Golden frames: carpeta y doc (3.9).
 `render --qc` añadido.
+Plantilla maestra completa (3.5): beats, voice sync, components, beats command.
 
 Cambios:
 1. `check --json` (salida máquina-legible con `errors[]` y `warnings[]`) y
