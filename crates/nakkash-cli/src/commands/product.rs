@@ -110,7 +110,7 @@ fn build(job: &PathBuf, out: &PathBuf) -> Result<ExitCode> {
         "dur": format!("{:.0}s", dur),
         "bg": "#000000",
         "layers": [
-            {"id": "title", "text": title, "font": "Inter 64 800", "fill": "#FFFFFF", "at": "center 400"}
+            {"id": "title", "text": title, "font": "InterVariable-Bold 64", "fill": "#FFFFFF", "at": "center 400"}
         ]
     });
     if let Some(parent) = out.parent() {

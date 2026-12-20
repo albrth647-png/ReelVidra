@@ -117,6 +117,10 @@ jobs:
           if isinstance(dur, str) and dur.endswith('f'):
               fps = s.get('fps', 30)
               s['dur'] = '{:.0f}s'.format(float(dur[:-1]) / float(fps))
+          # fix font name for nakkash (binary v0.1.0 ships "Inter 64 800")
+          for layer in s.get('layers', []):
+              if layer.get('font') == 'Inter 64 800':
+                  layer['font'] = 'InterVariable-Bold 64'
           s.setdefault('layers', []).append({'id': 'voice', 'audio': '../work/voice.wav'})
           json.dump(s, open(p, 'w'), indent=2)
           PY
