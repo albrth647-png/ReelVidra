@@ -124,18 +124,18 @@ jobs:
             --platform tiktok \
             --max-cps 22
 
+      - name: Cache nakkash codec store
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/nakkash
+          key: nakkash-codec-${{ runner.os }}
+
       - name: Fetch H.264 codec
         run: nakkash codecs fetch
 
-      - name: Check scene (nakkash check)
-        run: |
-          set +e
-          nakkash check build/scene.json 2>&1 | tee work/check.txt
-          echo "check finished (warnings/errors above are informational)"
-
       - name: Render video (H.264 + AAC in Rust, mastered to -14 LUFS)
         run: |
-          mkdir -p out frames
+          mkdir -p out
           nakkash render build/scene.json \
             --out out/video.mp4 \
             --codec h264 \
