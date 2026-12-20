@@ -56,58 +56,75 @@ jobs:
           path: ~/.u2net
           key: u2net-${{ runner.os }}
 
-      - name: Prepare photos and cutouts
+      - name: Cache nakkash codec store
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/nakkash
+          key: nakkash-codec-${{ runner.os }}
+
+      - name: Prepare (photos + voice + codec) in parallel
         run: |
           mkdir -p work
-          node explainer/core/product/prepare-assets.mjs \
-            --job reelvidra_q20i/job.json \
-            --out-dir work/prepared
+          # Prepare photos and cutouts (rembg AI) — slowest
+          (
+            node explainer/core/product/prepare-assets.mjs \
+              --job reelvidra_q20i/job.json \
+              --out-dir work/prepared
+          ) &
+          # Voice (Edge TTS) and aligned captions
+          (
+            python3 - <<'PY'
+            import json
+            job = json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
+            open('work/script.txt', 'w', encoding='utf-8').write(job['script'])
+            PY
+            python3 explainer/core/audio/tts_align.py \
+              --script-file work/script.txt \
+              --lang es \
+              --voice es-MX-DaliaNeural \
+              --rate +8% \
+              --pitch +2Hz \
+              --out-wav work/voice.wav \
+              --out-srt work/captions.srt \
+              --out-json work/captions.json
+          ) &
+          # Fetch H.264 codec
+          (
+            nakkash codecs fetch
+          ) &
+          wait
 
-      - name: Compose product scenes (backgrounds + cutout)
+      - name: Compose scenes + mix audio in parallel
         run: |
-          python3 explainer/core/media/compose_scene.py \
-            --cutout work/prepared/photos/photo-1.png \
-            --detail-cutout work/prepared/photos/photo-2.png \
-            --manifest explainer/core/media/backgrounds/manifest.json \
-            --out-dir work/scenes \
-            --scenes hero,zoom,lifestyle,detail,cta \
-            --background auto \
-            --width 1080 --height 1920
-
-      - name: Voice (Edge TTS) and aligned captions
-        run: |
-          python3 - <<'PY'
-          import json
-          job = json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
-          open('work/script.txt', 'w', encoding='utf-8').write(job['script'])
-          PY
-          python3 explainer/core/audio/tts_align.py \
-            --script-file work/script.txt \
-            --lang es \
-            --voice es-MX-DaliaNeural \
-            --rate +8% \
-            --pitch +2Hz \
-            --out-wav work/voice.wav \
-            --out-srt work/captions.srt \
-            --out-json work/captions.json
-
-      - name: Build SFX events and master audio mix (-14 LUFS)
-        run: |
-          python3 - <<'PY'
-          import json
-          job = json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
-          # Same scene starts as product-scenes.js: 0, 4.31, 7.758, 11.896, 15.862 s.
-          starts = [0.0, 4.31, 7.758, 11.896, 15.862]
-          whoosh = [{"t": round(s, 3), "sfx": "whoosh", "gain": 0.3, "pan": 0} for s in starts]
-          events = list(job.get("events") or []) + whoosh
-          json.dump(events, open('work/events.json', 'w', encoding='utf-8'), ensure_ascii=False)
-          PY
-          python3 explainer/core/audio/mix_master.py \
-            --duration 20 \
-            --bgm editorial_pulse \
-            --events-json work/events.json \
-            --voice work/voice.wav \
-            --out work/mix.wav
+          # Compose product scenes (needs photos)
+          (
+            python3 explainer/core/media/compose_scene.py \
+              --cutout work/prepared/photos/photo-1.png \
+              --detail-cutout work/prepared/photos/photo-2.png \
+              --manifest explainer/core/media/backgrounds/manifest.json \
+              --out-dir work/scenes \
+              --scenes hero,zoom,lifestyle,detail,cta \
+              --background auto \
+              --width 1080 --height 1920
+          ) &
+          # Build SFX events and master audio mix (needs voice.wav)
+          (
+            python3 - <<'PY'
+            import json
+            job = json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
+            starts = [0.0, 4.31, 7.758, 11.896, 15.862]
+            whoosh = [{"t": round(s, 3), "sfx": "whoosh", "gain": 0.3, "pan": 0} for s in starts]
+            events = list(job.get("events") or []) + whoosh
+            json.dump(events, open('work/events.json', 'w', encoding='utf-8'), ensure_ascii=False)
+            PY
+            python3 explainer/core/audio/mix_master.py \
+              --duration 20 \
+              --bgm editorial_pulse \
+              --events-json work/events.json \
+              --voice work/voice.wav \
+              --out work/mix.wav
+          ) &
+          wait
 
       - name: Build nakkash scene
         run: |
@@ -123,15 +140,6 @@ jobs:
             --cues work/captions.json \
             --platform tiktok \
             --max-cps 22
-
-      - name: Cache nakkash codec store
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/nakkash
-          key: nakkash-codec-${{ runner.os }}
-
-      - name: Fetch H.264 codec
-        run: nakkash codecs fetch
 
       - name: Render video (H.264 + AAC in Rust, mastered to -14 LUFS)
         run: |
