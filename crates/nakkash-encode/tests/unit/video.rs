@@ -288,7 +288,6 @@ fn tone() -> Soundtrack {
 }
 
 /// The index of a video of 30 frames with [`tone`] as its sound.
-#[cfg(target_os = "macos")]
 fn with_sound(path: &Path, codec: Codec) -> (Moov, Vec<u8>) {
     let mut writer = VideoWriter::create(
         path,
@@ -333,7 +332,7 @@ fn a_quicktime_file_holds_its_sound_as_pcm_after_the_frames() {
 
 #[test]
 fn an_mp4_file_holds_aac_with_its_priming_edited_out() {
-    let (moov, bytes) = with_sound(&scratch("aac").join("tone.mp4"), Codec::H264);
+    let (moov, bytes) = with_sound(&scratch("aac").join("tone.mp4"), Codec::Av1);
     let sound = &moov.trak[1];
     let stbl = &sound.mdia.minf.stbl;
     let mp4_atom::Codec::Mp4a(mp4a) = &stbl.stsd.codecs[0] else {

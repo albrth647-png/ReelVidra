@@ -1,0 +1,1 @@
+- Loudness mastering: `nakkash render --lufs -14 --true-peak -1` scales a scene's sound to the target EBU R128 loudness and limits true peaks with a lookahead limiter, all in Rust (D229).

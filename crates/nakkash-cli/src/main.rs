@@ -389,6 +389,14 @@ enum Command {
         /// machine without a hardware GPU says so and draws on the CPU.
         #[arg(long)]
         gpu: bool,
+        /// Master the sound to N LUFS (EBU R128): scale it to that
+        /// programme loudness and limit true peaks to `--true-peak`
+        /// (D229). Without it the mix's level is left alone.
+        #[arg(long, value_name = "LUFS")]
+        lufs: Option<f64>,
+        /// True-peak ceiling in dBTP for `--lufs`'s limiter.
+        #[arg(long, value_name = "DBTP", default_value_t = -1.0)]
+        true_peak: f64,
     },
     /// Compare a scene with a reference render's frames: the error where the
     /// scene draws, and over everything it draws in the compared frames.
@@ -865,6 +873,8 @@ fn main() -> ExitCode {
             video_size,
             gpu,
             digest,
+            lufs,
+            true_peak,
         } => commands::render::Encoding::named(
             codec.as_deref(),
             video_quality.as_deref(),
@@ -879,6 +889,7 @@ fn main() -> ExitCode {
                 quality.into(),
                 dither,
                 encoding,
+                commands::render::Mastering { lufs, true_peak },
                 commands::render::Backend::from_flag(gpu),
             )
         }),

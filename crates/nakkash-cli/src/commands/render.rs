@@ -91,6 +91,36 @@ pub struct Encoding {
     pub size: Option<FileSize>,
 }
 
+/// Loudness mastering for the rendered sound (D229).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mastering {
+    /// Target programme loudness in LUFS; `None` leaves the mix's level
+    /// alone.
+    pub lufs: Option<f64>,
+    /// True-peak ceiling in dBTP for the limiter.
+    pub true_peak: f64,
+}
+
+impl Default for Mastering {
+    fn default() -> Self {
+        Mastering {
+            lufs: None,
+            true_peak: -1.0,
+        }
+    }
+}
+
+impl Mastering {
+    /// `mix` as asked: brought to the target loudness and limited to the
+    /// ceiling when a target is given.
+    fn apply(self, mix: nakkash_audio::Sound) -> nakkash_audio::Sound {
+        match self.lufs {
+            Some(target) => nakkash_audio::loudness::normalize(&mix, target, self.true_peak),
+            None => mix,
+        }
+    }
+}
+
 impl Encoding {
     /// The encoding the arguments name.
     ///
@@ -207,6 +237,7 @@ pub fn run(
     quality: Quality,
     dither: bool,
     encoding: Encoding,
+    mastering: Mastering,
     backend: Backend,
 ) -> Result<ExitCode> {
     let Some(out) = out else {
@@ -244,7 +275,7 @@ pub fn run(
             Some(frames) => frames.range(),
             None => session.frames()?,
         };
-        println!("{}", sound(&session, frames, out)?);
+        println!("{}", sound(&session, frames, out, mastering)?);
         return Ok(ExitCode::SUCCESS);
     }
     let is_video = Container::of(out).is_some();
@@ -273,7 +304,7 @@ pub fn run(
     };
     let done = match is_video {
         true => {
-            let written = video(&session, frames, options, out, encoding)?;
+            let written = video(&session, frames, options, out, encoding, mastering)?;
             println!("{written}");
             Ok(ExitCode::SUCCESS)
         }
@@ -295,9 +326,14 @@ fn is_sound(out: &Path) -> bool {
 ///
 /// # Errors
 /// As mixing and writing.
-pub fn sound(session: &Session, frames: Range<u32>, out: &Path) -> Result<String> {
+pub fn sound(
+    session: &Session,
+    frames: Range<u32>,
+    out: &Path,
+    mastering: Mastering,
+) -> Result<String> {
     let range = f64::from(frames.start)..f64::from(frames.end);
-    let mix = session.mix(range)?;
+    let mix = mastering.apply(session.mix(range)?);
     fs::write(out, nakkash_audio::wav::encode(&mix))
         .map_err(|e| Diagnostic::io("write", out, &e))?;
     let peak = mix
@@ -427,6 +463,7 @@ pub fn video(
     options: RenderOptions,
     out: &Path,
     encoding: Encoding,
+    mastering: Mastering,
 ) -> Result<Written> {
     let fps = session.scene().root.fps;
     let libraries = codec_libraries()?;
@@ -446,7 +483,7 @@ pub fn video(
     let mut sound = match session.plays_sound()? {
         true => {
             let range = f64::from(frames.start)..f64::from(frames.end);
-            let mix = session.mix(range)?;
+            let mix = mastering.apply(session.mix(range)?);
             let track = Soundtrack {
                 rate: mix.rate(),
                 channels: mix.channels().to_vec(),

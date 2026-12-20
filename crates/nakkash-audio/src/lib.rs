@@ -13,6 +13,7 @@
 
 mod flac;
 mod kernel;
+pub mod loudness;
 mod mp3;
 mod speaker;
 mod vorbis;
