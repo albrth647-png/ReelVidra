@@ -1523,3 +1523,9 @@ fn sheet_renders_frames_for_launch() {
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     assert!(stdout(&run).contains("sheet:"), "{}", stdout(&run));
 }
+
+#[test]
+fn preview_missing_scene_exits_nonzero() {
+    let out = nakkash(&["preview", "/definitely/not/here.json"]);
+    assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
+}
