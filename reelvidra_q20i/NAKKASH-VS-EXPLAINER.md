@@ -1,444 +1,369 @@
-# nakkash vs explainer-video: cambios para igualar y superar a explainer como SaaS
+# nakkash vs explainer-video: cambios para superar a explainer como SaaS
 
-Fecha: 2026-12-20
-Alcance: comparación de `nakkash` (motor Rust de `/root/ventas/nakkash`) contra
-`explainer-video` (motor Node + Chromium de `/root/ventas/explainer-video`) para
-el caso de ReelVidra: video de producto 9:16 con voz, subtítulos, música, SFX,
-QA y entrega automática.
+Versión: 2 · 2026-12-20
+Alcance: comparación de `nakkash` (motor Rust, `/root/ventas/nakkash`) contra
+`explainer-video` (Node + Chromium, `/root/ventas/explainer-video`) para el caso
+ReelVidra: video de producto 9:16 con voz, subtítulos, música, SFX, QA y
+entrega automática.
+Esta versión re-verifica cada afirmación de la v1 contra el código real y
+contra fuentes de internet de diciembre de 2026.
 
-Skills de nakkash cargadas: `skills/nakkash/SKILL.md`,
-`skills/nakkash-template/SKILL.md`, `skills/nakkash-gradient-bg/SKILL.md`.
-También se revisaron `docs/guide/install.md`, `docs/guide/faq.md`,
-`docs/design/features.md`, `docs/design/roadmap.md`, `docs/compatibility.md`,
-el código de `crates/nakkash-*` y del pipeline `core/product` de explainer.
+## 0. Resumen de la verificación (v1 → v2)
 
----
-
-## 1. Resumen ejecutivo
-
-nakkash ya es mejor que explainer en **calidad de render** y en **control de
-calidad estático**:
-
-- Render nativo en Rust, composición en coma flotante, motion blur real, 2.5D,
-  luces, sombras, 3D, partículas, filtros y códecs propios.
-- `check` mide más reglas que `readcheck`: fuera de cuadro, zona segura, judder,
-  easing, tiempo de lectura, aglomeración, solapamiento, contraste, flash y pin.
-- Sin Chromium: no hay navegador que arrancar ni diferencias de fuentes.
-- Sistema de plantillas por `slots`, `brief`, `instance`, `vary` y `batch`.
-
-nakkash pierde hoy como **producto SaaS** porque no tiene la capa de
-producción que explainer ya tiene:
-
-| Área | explainer-video | nakkash | Ganador |
-|---|---|---|---|
-| Render | Canvas 2D en Chromium | Rust nativo, float, motion blur, 3D | nakkash |
-| Checks de escena | readcheck (zona segura, solape, contraste, movimiento) | check con 9+ reglas y `fix:` | nakkash |
-| Plantillas | 15+ componentes y 2 plantillas de producto | Motor de slots potente, sin plantilla de producto | empate / nakkash si se porta |
-| Job de producto | `job.schema.mjs` completo | no existe | explainer |
-| Fotos y recorte | descarga, rembg, 7 fondos, composición | imágenes planas, ML opcional para video | explainer |
-| Voz | Edge TTS es-MX + alineado por palabra | no tiene TTS | explainer |
-| Subtítulos | `captions.json` por palabra + estilos | texto animado por palabra, sin importar SRT | explainer |
-| Música y SFX | 6 estilos BGM + 15 SFX sintetizados | capas de audio, sin síntesis ni catálogo | explainer |
-| Mezcla | −14 LUFS, ducking, limitador | suma sin limitador ni loudness | explainer |
-| MP4 con sonido | directo con ffmpeg | AAC solo en macOS; en Linux no | explainer |
-| QA de video final | `qc-video.mjs` (formato, freeze, hook, loudness) | no existe | explainer |
-| Preview | servidor local con navegador | frames PNG sueltos | explainer |
-| Entrega SaaS | workflow con matrix, Drive, callback | no existe | explainer |
-| Binario listo | npm + Chromium (instalación pesada) | compila 6.5 min desde fuente | explainer hoy; nakkash si hay binario publicado |
-
-**Conclusión:** para que nakkash supere a explainer en calidad y velocidad de
-producción como SaaS, hay que llevarle al núcleo lo que hoy está en scripts de
-explainer (voz, subtítulos, assets, mezcla, QC) y convertirlo en comandos +
-plantillas + flujo fail-closed. Con eso, nakkash gana también en velocidad:
-sin Chromium, sin Node, sin Python para audio, y con binario precompilado.
-
----
-
-## 2. Prueba real del pipeline (run 50627742210)
-
-Tiempos medidos en GitHub Actions el 2026-12-20 (job `156219383167`):
-
-| Paso | Tiempo | Resultado |
-|---|---:|---|
-| Checkout + toolchain Rust + cache | 14 s | ok |
-| **Build nakkash-cli** | **393 s** | ok |
-| Instalar Python deps (pillow, numpy, scipy, edge-tts, rembg) | 17 s | ok |
-| Asegurar ffmpeg | 13 s | ok |
-| **Prepare photos and cutouts (rembg)** | **113 s** | ok |
-| Componer escenas de producto (7 fondos) | 27 s | ok |
-| Voz Edge TTS + captions alineados | 1 s | ok |
-| SFX + mezcla −14 LUFS | 5 s | ok |
-| Build nakkash scene | 1 s | ok |
-| `codecs fetch` (OpenH264 Linux) | 0 s | ok |
-| `nakkash check` | 0 s | **error, exit 2** |
-| Render H.264 | 0 s | no inició |
-| **Total del job** | **593 s (9 min 53 s)** | fallo |
-
-Hallazgos concretos:
-
-1. `nakkash check` funcionó y dio un mensaje claro:
-   `comps.detail.layers[card].shapes[0].position[0]: invalid type: string "506"; expected a number`.
-   El bug es de `build_scene.py` (escribió `"506"` en vez de `506`), no de nakkash.
-2. El workflow tenía `set +e` en el paso de check y siguió al render. Hay que
-   hacerlo fail-closed (si `check` falla, no se renderiza y se marca el job como
-   fallido).
-3. El render H.264 en Linux **sí está disponible** vía OpenH264 descargado por
-   `nakkash codecs fetch`; la documentación (`docs/guide/install.md`) está
-   desactualizada y dice que H.264 en Linux está planificado.
-4. El mayor costo de tiempo no es el render: es **compilar Rust (393 s)** y
-   **rembg (113 s)**. Ahí está la mayor ganancia de velocidad para SaaS.
-
----
-
-## 3. Cambios que necesita nakkash (núcleo Rust)
-
-Prioridad: **P0** = bloquea paridad con explainer; **P1** = necesario para
-superar en calidad/velocidad; **P2** = mejora competitiva.
-Esfuerzo relativo: S (chico), M (medio), L (grande).
-
-### 3.1 Audio y MP4 con sonido — P0, esfuerzo M
-
-| Qué | Estado en explainer | Estado en nakkash |
+| Afirmación v1 | Evidencia | Veredicto |
 |---|---|---|
-| MP4 con audio en Linux | ffmpeg + AAC 192 kbps | solo macOS (AudioToolbox). En Linux, `sound.rs` rechaza MP4 con sonido. |
-| Loudness | `mix_master.py` normaliza a −14 LUFS | `nakkash-engine/src/mix.rs`: suma sin limitador ni normalización |
-| Ducking | música baja bajo la voz | no existe |
-| Fade de música | sí | sí (`volume` por keys) |
-| SRT/VTT | sí | no |
+| AAC solo en macOS en nakkash | `crates/nakkash-encode/src/sound.rs`: `#[cfg(target_os = "macos")] const AAC_BITRATE`; `encode_sound` rechaza MP4 con sonido si no hay AAC del sistema | **Confirmado** |
+| Mezcla sin limitador ni loudness | `crates/nakkash-engine/src/mix.rs`: "Layers are summed with no limiter." | **Confirmado** |
+| `check` tiene `--strict` | No existe. `check.rs` solo acepta `path` y `--baseline`. Sale 1 con errores, 0 con avisos, 2 con error de esquema | **Corregido**: `--strict` y `--json` hay que crearlos |
+| Falta `--threads` | Ya existe: `limit_threads` en `nakkash-engine` y flag global `--threads N` en la CLI (`main.rs`) | **Corregido**: ya está; falta `--memory` |
+| `nakkash frames --sheet` para contact sheet | `frames` es replay/hashes de muestras grabadas (D94), no extrae PNG de una escena. Para un PNG se usa `render --frame N` | **Corregido**: contact sheet es comando nuevo |
+| AAC con crate `aac-encoder` | En 2026 existe `rusty_aac` (AAC-LC puro en Rust, sin FFI, 3–8× más rápido que el AAC de FFmpeg), `syom` y `oxideav-aac` | **Actualizado** |
+| Loudness y limitador en Rust | Crates `ebur128` (port de libebur128), `ebur128-stream` (BS.1770-4 puro, true peak) y `levelize` (limitador lookahead con 4× oversampling) | **Actualizado** |
+| Voz: Edge TTS es la opción | Edge TTS es un servicio no oficial de Microsoft; en octubre de 2026 cambió la validación de token (edge-tts ≤7.2.x da 403; se necesita 7.3.1+). Recomendación de la industria: no basar un SaaS comercial en él | **Nuevo riesgo**: usar TTS local como primario y Edge TTS como respaldo |
+| Recorte con "U2Net/ISNet o similar" | ISNet general (Apache-2.0) es el mejor equilibrio en CPU (~1.7 s/foto); BiRefNet en CPU es pesado (35 s y 12 GB con el export antiguo; 6.5 s y 1.6 GiB con re-export DeformConv); u2net es rápido pero falla bordes | **Actualizado**: ISNet por defecto, BiRefNet opcional |
+| H.264 en Linux planificado (docs) | Funciona vía OpenH264 con `nakkash codecs fetch` (binario Cisco BSD + licencia de patentes AVC sin coste); D184; `docs/guide/install.md` está desactualizado | **Confirmado**, y docs hay que corregir |
+| Caja segura segura para TikTok: x 72–940, y 140–1440 | `explainer-video/core/runtime/formats.js` usa ese preset, pero la medición pública de 2026 del In-Feed de TikTok da 120 px a los lados, 240 arriba y 660 abajo en 1080×1920. Las captions del Q20i en y=1348 quedan por debajo de 1260 | **Nuevo riesgo real**: mover captions y cajas por plataforma |
+| nakkash gana en calidad de render | `docs/design/quality.md`: linear-light float, dithering, motion blur real, sub-pixel, 5 capas de calidad (gates, fidelity, craft lint, requirements, votos humanos), reglas de `check` con defectos plantados | **Confirmado y ampliado** |
+| nakkash pierde en capa de producto | Confirmado en código: no hay TTS, captions, SRT, loudness, cutout de foto fija, fondos, job schema, QC de MP4 ni binario publicado (`publish = false`, nada en crates.io) | **Confirmado** |
+
+Conclusión: la v1 acertó en el diagnóstico. La v2 corrige tres datos (flags
+que ya existen, `--strict` que no existe, cajas TikTok desactualizadas), añade
+dos riesgos nuevos (Edge TTS no oficial en 2026 y captions bajo la UI de
+TikTok) y elige opciones técnicas verificadas para cada pieza.
+
+---
+
+## 1. Cómo se verificó
+
+Skills cargadas en esta sesión: `hyperframes`, `3d-product-video`,
+`ui-ux-pro-max`. Skills propias de nakkash leídas del repo:
+`skills/nakkash/SKILL.md`, `skills/nakkash-template/SKILL.md`,
+`skills/nakkash-gradient-bg/SKILL.md`.
+
+Código nakkash leído: `crates/nakkash-cli/src/commands/{check,check,codecs,frames,render,mod}.rs`,
+`crates/nakkash-cli/src/main.rs`, `crates/nakkash-encode/src/{sound,h264}.rs`,
+`crates/nakkash-engine/src/mix.rs`, `crates/nakkash-ml/Cargo.toml`,
+`crates/nakkash-onnx/Cargo.toml`, `Cargo.toml`, `docs/design/{quality,roadmap}.md`,
+`docs/guide/install.md`.
+
+Código explainer leído: `core/product/job.schema.mjs`,
+`core/render/{qc-video,readcheck}.mjs`, `core/audio/{mix_master,tts_align}.py`,
+`core/media/{backgrounds/manifest.json,cutout_photo.py}`,
+`core/runtime/formats.js`, `package.json`.
+
+Internet (diciembre de 2026): crates.io (`rusty_aac`, `ebur128`, `levelize`,
+`oxideav-aac`), GitHub (`ebur128-stream`), `ort.pyke.io`, benchmarks de
+rembg/BiRefNet/ISNet, estado de Edge TTS, `openh264.org/faq.html`,
+`tech.ebu.ch/docs/r/r128.pdf` y medición de zona segura de TikTok.
+
+---
+
+## 2. Comparativa actualizada
+
+| Nivel de producción | explainer-video | nakkash hoy | Gap / meta |
+|---|---|---|---|
+| Render visual | Canvas 2D en Chromium, captura por frame | Rust, float linear-light, dither, motion blur real, 2.5D/3D, luces, partículas, filtros, GPU opcional | nakkash ya gana; falta plantilla de producto y recetas |
+| Check de escena | `readcheck` en navegador (zona segura, solape, contraste, movimiento) | `check` sin render: 10 reglas (offscreen, unsafe, judder, easing, text_hold, crowd, overlap, contrast, flash, pin), defectos plantados, baseline, `fix:` | nakkash gana; añadir `--strict` y `--json` |
+| Voz | Edge TTS es-MX + tiempos por palabra | sin TTS | P0: TTS local ONNX + Edge TTS de respaldo |
+| Subtítulos | `captions.json` por palabra, estilos | sin SRT/captions nativas | P0: capa `captions` desde SRT/JSON |
+| Música y SFX | 6 BGM + 15 SFX sintetizados en Python | capas de audio con gain/fade, sin síntesis | P1: catálogo + síntesis nativa |
+| Mezcla | −14 LUFS, ducking −9 dB, limitador | suma sin limitador; sin loudness | P0: EBU R128 + limitador + ducking |
+| MP4 con sonido | ffmpeg (H.264 + AAC) | AAC solo macOS; Linux rechaza MP4 con sonido | P0: AAC puro en Rust (`rusty_aac`) |
+| Assets | descarga, rembg, 7 fondos, composición | imágenes planas; ML ONNX detrás de feature | P0: `assets prepare` + ISNet + fondos |
+| Contrato de job | `job.schema.mjs` completo, 2 plantillas, 4 formatos | motor de slots/brief/vary/batch sin plantilla producto | P0: plantilla maestro + `validate` |
+| Zonas seguras | cajas por plataforma en `formats.js` | solo `unsafe` 5 % general | P0: cajas por plataforma y formato |
+| QC de video final | `qc-video.mjs` (códec, fps, freeze, negro, hook, LUFS) | no existe | P0: `nakkash qc` + `render --qc` |
+| Preview | servidor con navegador | `render --frame` PNG sueltos | P1: preview HTTP + contact sheet + poster |
+| Binario | npm + Chromium + Playwright + ffmpeg + Python | compila 393 s en CI; `publish = false` | P0: binario precompilado + caché |
+| Velocidad de render | tiempo real o peor | nativo, multihilo (`--threads`), pero sin meta medida | P0: medir presupuesto y meta |
+| Entrega SaaS | workflow con matrix, Drive, callback | sin workflow de entrega | Capa ReelVidra |
+
+Regla de separación: **núcleo nakkash** = lo que un motor de video debe
+tener (audio, voz, captions, assets, QC, plantillas, velocidad). **Capa
+ReelVidra** = job, workflow, Drive, callback, créditos.
+
+---
+
+## 3. Cambios en el núcleo nakkash (priorizados)
+
+Prioridad: **P0** bloquea entregar videos de producto en Linux; **P1** hace
+que nakkash supere a explainer en calidad y velocidad; **P2** ventaja
+competitiva.
+Esfuerzo: S (≤1 día), M (2–4 días), L (1–2 semanas).
+
+### 3.1 Audio y MP4 con sonido — P0, M
+
+Estado verificado:
+- `sound.rs`: AAC-LC solo con encoder del sistema en macOS. En Linux, MP4 con
+  sonido da error y sugiere `.mov` o `.wav`.
+- `mix.rs`: suma de capas sin limitador, sin medición de loudness, sin ducking.
 
 Cambios:
+1. **AAC-LC en Rust puro** (`rusty_aac` v2.3.x, o `syom`/`oxideav-aac` como
+   alternativas) dentro de `nakkash-encode`. Sin FFI, sin ffmpeg, sin depender
+   del sistema. Escribir el track en MP4 con `faststart` (moov al inicio).
+   Criterio: `nakkash render scene.json --out video.mp4` con capa de audio
+   genera H.264 + AAC-LC 192 kbps 48 kHz estéreo en Linux, macOS y Windows.
+   Licencia: revisar y fijar en `deny.toml` antes de integrar.
+2. **Loudness EBU R128 nativo** con `ebur128` o `ebur128-stream`: LUFS
+   integrado, rango de loudness y true peak con 4× oversampling.
+   Opciones `--lufs -14`, `--true-peak -1` en `render` y medición en `check`.
+3. **Limitador lookahead** en el bus final (estilo `levelize`: 4× oversampling,
+   techo configurable, release corto). Nunca limitar pistas individuales.
+4. **Ducking automático**: `"duck": {"by": "voice", "depth": -9, "attack": 0.05, "release": 0.3}`
+   en capa de música; envolvente derivada de la voz.
+5. **Informe de audio** en `check`: voz más larga que el video (error),
+   silencios > 1 s (aviso), capa de voz ausente, picos antes del limitador.
+6. Criterio: salida −14 ± 1 LUFS, true peak ≤ −1 dBTP, sin clipping; música
+   ≥ 12 dB bajo la voz mientras habla.
 
-1. **AAC nativo en Linux/Windows** (o ruta oficial de mux):
-   - Opción A (recomendada): integrar un encoder AAC con licencia compatible
-     (p. ej. `fdk-aac` tiene licencia no permisiva; evaluar `aac-encoder`
-     Apache-2.0/MIT o encoder propio) y escribirlo en `nakkash-encode`.
-   - Opción B: añadir `--audio WAV --audio-codec aac` que llame a ffmpeg solo
-     para el mux final, con error claro si no está instalado.
-   - Mientras tanto: actualizar `render` para que `--out video.mp4` con audio
-     funcione de forma transparente y no pida cambiar a `.mov`.
-   - Criterio: `nakkash render scene.json --out video.mp4` con capa `audio`
-     produce MP4 H.264 + AAC 192k 48 kHz estéreo, `faststart`, en Linux.
-2. **Medición de loudness y normalización**:
-   - Medir LUFS integrado (ITU-R BS.1770-4) y true peak.
-   - Opciones `--lufs -14` y `--true-peak -1` en `render` y en `check`.
-   - Limitador con lookahead y techo; aplicar solo al bus final.
-   - Automatizar ducking: `duck` por id de capa de voz (envolvente desde el
-     audio de voz, ataque 50 ms, release 300 ms, profundidad configurable).
-   - Criterio: salida entre −15 y −13 LUFS, true peak ≤ −1 dBTP, sin clipping;
-     música al menos 12 dB bajo la voz mientras habla.
-3. **Informe de audio** en `check --json`: loudness, pico, voz que excede la
-   duración del video (error), silencios > 1 s, capa de voz ausente cuando hay
-   capas de audio.
+### 3.2 Voz (TTS) con proveedor intercambiable — P0, M
 
-### 3.2 Voz (TTS) y subtítulos — P0, esfuerzo M
+Hallazgo de internet: Edge TTS es un servicio interno de Microsoft sin SLA;
+en octubre de 2026 cambió la validación de token y las versiones viejas de
+`edge-tts` dejaron de funcionar (403). Sirve hoy con `edge-tts >= 7.3.1`, pero
+no es base para un SaaS comercial.
 
-explainer tiene `core/audio/tts_align.py`: Edge TTS con voz `es-MX-DaliaNeural`,
-rate `+8%`, pitch `+2Hz`, salida WAV + SRT + JSON con tiempos por palabra, y
-fail-closed si la voz dura más que el job.
+Diseño recomendado:
+1. **`nakkash voice`** con proveedores enchufables:
+   - **Local ONNX (primario)**: Supertonic 3 (99 M parámetros, 31 idiomas, ~0.18–0.32 s por segundo de voz en CPU, licencia OpenRAIL-M) o Piper (GPL-3.0 el motor; voz `es_MX-claude-high`, 0.07–0.10 s/s). Se ejecuta con el `ort` 2.0 que ya usa `nakkash-onnx` (`load-dynamic`), sin runtime nuevo. Kokoro-82M (Apache-2.0, voces `ef_dora`/`em_alex`/`em_santa`) como opción de calidad.
+   - **Edge TTS (respaldo)**: WebSocket en Rust o wrapper, con reintentos, timeout y fallo cerrado. Se activa solo si el proveedor local no está configurado.
+   - Proveedor elegido por job: `"voice": {"provider": "local", "model": "supertonic-3", "voice": "es-MX-..."}`.
+2. **Tiempos por palabra**: los modelos locales dan timestamps por token/fonema;
+   si un proveedor no los da, alinear con VAD/forced alignment. Salida WAV
+   48 kHz + `captions.json` (palabras) + `captions.srt`.
+3. **Caché por hash** de (texto, voz, rate, pitch, lang, proveedor).
+4. **Fail-closed**: si la voz dura más que el video o no hay tiempos, error
+   con código máquina-legible.
+5. Criterio: mismo guion del Q20i produce duración y palabras dentro de ±50 ms
+   respecto a explainer, sin Python en el runner, y el pipeline no depende de
+   un servicio de Microsoft para entregar.
 
-nakkash no tiene TTS ni importación de SRT/captions. Solo tiene texto animado por
-palabra/carácter.
+### 3.3 Subtítulos nativos — P0, S/M
 
-Cambios:
+- `nakkash captions --srt work/captions.srt --style base` añade un `comp` de
+  captions por palabra con resaltado de la palabra activa (`accent`), caja
+  `rgba(3,5,10,0.84)`, máximo 2 líneas, dentro de la caja segura de la
+  plataforma.
+- Reutilizar las reglas de `check` (`text_hold`, `overlap`, `unsafe`,
+  `contrast`) sin `intended`, para que las captions sí se validen.
+- **Zona segura TikTok**: la medición pública de 2026 del In-Feed 1080×1920 es
+  120 px a los lados, 240 arriba y **660 abajo** (área segura 840×1020). El
+  preset actual de explainer (72/140/140/**480**) deja las captions del Q20i en
+  y=1348, dentro de la franja que tapa la UI (y > 1260). Cambiar la caja de
+  captions a y ≤ 1240 para TikTok o hacerla configurable por plataforma.
+- Validación: error si una caption sale de la línea de tiempo, si hay palabras
+  sin tiempo o si la velocidad supera 20 caracteres por segundo.
+- Criterio: captions generadas desde SRT/JSON, validadas por `check`, con texto
+  idéntico al audio.
 
-1. **Comando `nakkash voice`**:
-   - Entrada: `--script`, `--voice es-MX-DaliaNeural`, `--lang es`, `--rate +8%`,
-     `--pitch +2Hz`.
-   - Salida: WAV 48 kHz estéreo (o mono), `captions.json` con tiempos por
-     palabra, `captions.srt`.
-   - Implementación recomendada en Rust (websocket Edge TTS + alineado), con
-     caché por hash de (texto, voz, rate, pitch, lang).
-   - Alternativa inmediata: envolver un script Python, pero rompe el objetivo de
-     un solo binario y suma ~1 s de arranque más dependencias (edge-tts, numpy,
-     Pillow).
-   - Criterio: mismo texto del job Q20i produce duración y palabras equivalentes
-     a explainer (±50 ms por palabra), sin Python en el runner.
-2. **Subtítulos como capa nativa (`captions`)**:
-   - `nakkash captions --srt work/captions.srt --style base` añade al JSON de
-     escena un `comp` de subtítulos por palabra con resaltado (`accent`),
-     fondo redondeado `rgba(3,5,10,0.84)`, máximo 2 líneas, caja segura,
-     palabra activa en `#22D3EE`.
-   - Reutilizar las reglas de `check` (text_hold, overlap, unsafe, contrast) sin
-     marcar `intended` en las captions.
-   - Criterio: las captions se generan desde SRT/captions.json y el check las
-     valida; el texto coincide palabra por palabra con el audio.
-3. **Validaciones de guion**:
-   - `check`: error si la voz dura más que el video (+0.05 s), si una caption
-     queda fuera de la línea de tiempo o si hay palabras sin tiempo asignado.
-   - Advertencia si supera 20 caracteres por segundo (ya existe `text_hold` en
-     estático; falta contra el audio real).
-4. **Catálogo de voces**: presets es-MX (Dalia, Jorge) y parámetros por dialecto;
-   `--list-voices` con caché.
+### 3.4 Assets: descarga, recorte y fondos — P0, M/L
 
-### 3.3 Assets de producto: descarga, recorte y fondos — P0, esfuerzo M/L
+- **`nakkash assets prepare`**: solo HTTPS o ruta relativa, tamaño máximo, MIME
+  real, hash, sin `..`, rechazo de corruptos con error legible, caché por hash.
+- **Recorte ONNX** reutilizando `nakkash-onnx` (`ort` 2.0 `load-dynamic`) y el
+  sistema de modelos fijados por hash de `nakkash-ml` (`ml models fetch`):
+  - Modelo por defecto: **ISNet general (Apache-2.0)**, ~1.7 s/foto en CPU con
+    la mejor precisión/velocidad de los benchmarks 2026.
+  - Opcional calidad alta: **BiRefNet General (MIT)** subido como re-export con
+    `DeformConv` nativo (6.5 s y 1.6 GiB en 4 vCPU; el export antiguo tarda
+    35 s y 12 GB — no usar).
+  - `u2net` como modo rápido.
+  - `--cutout auto` con fallback a modo marco y aviso claro.
+  - Respetar D080: el recorte es un bake, nunca dentro de `render`.
+- **Catálogo de 7 fondos** (`core/media/backgrounds/manifest.json`: estudio
+  neutro, cálido, frío, oscuro, cocina, sala, exterior) portado a escenas
+  nakkash o PNG con slots de color y luz.
+- **Composición de producto**: `hero`, `zoom`, `lifestyle`, `detail`, `cta`
+  como capas nativas de una misma escena (cámara, lupa y grano nativos), no
+  como 5 PNG precompuestos. Así se anima el cutout con motion blur real.
+- Criterio: foto de producto sobre fondo claro/oscuro da PNG con alfa limpio;
+  si falla el recorte, el video sigue con modo marco.
 
-explainer tiene:
-- `prepare-assets.mjs`: valida URLs `https://` o rutas relativas, descarga,
-  recorta con rembg (opcional), aplica sombra, y si falla el recorte usa modo
-  marco (fallback).
-- Catálogo de 7 fondos (`core/media/backgrounds/manifest.json`): estudio neutro,
-  cálido, frío, oscuro, cocina, sala, exterior; con pared, superficie, horizonte,
-  luz, viñeta y grano.
-- `compose_scene.py`: compone el cutout sobre el fondo y genera las 5 imágenes de
-  escena (`hero`, `zoom`, `lifestyle`, `detail`, `cta`).
+### 3.5 Plantilla maestra de producto y contrato de job — P0, M
 
-nakkash tiene:
-- Capas de imagen y video, máscaras, mattes, `corner-pin`, `puppet`, `ml` con
-  segmentación ONNX (detrás de la feature `ml`, no compilada por defecto).
-- No tiene recorte de fotos fijas, ni catálogo de fondos, ni descarga segura de
-  assets, ni composición de producto.
+1. `templates/product-scenes` con slots de texto (título, marca, beneficios
+   1–3, precio, precio tachado, rating, reseñas, CTA, captions), medios (foto,
+   detalle, logo, fondo), colores (fondo, acento, tarjeta, texto), opciones
+   (estilo de caption, CTA, zoom, duración), y `brief`/`instance`/`vary`/`batch`
+   para llenarla.
+2. **Cronómetro guiado por voz**: la duración real de la voz reparte los 5
+   beats (hero, zoom, lifestyle, detail, cta) con mínimos y máximos; si no cabe,
+   error.
+3. **Cajas seguras por plataforma × formato** (TikTok, Facebook, YouTube × 9:16,
+   4:5, 1:1, 16:9). En `check` usan la caja del preset, no solo el 5 % general.
+   Valores TikTok 9:16 recomendados: laterales 120, arriba 240, abajo 660
+   (conservador frente al preset de explainer 72/140/140/480).
+4. **Validador**: `nakkash product validate --job job.json`, el mismo contrato
+   que `job.schema.mjs`, rechazando claves desconocidas.
+5. **Recetas de componentes** (P1): CTA con botón, estrellas, precio tachado,
+   tarjeta de beneficio, lupa, badge, before/after, logo reveal, transiciones.
+   Preferir JSON con slots sobre código para que `vary`/`batch` funcionen.
+6. Criterio: un job de explainer válido se acepta tal cual y produce una escena
+   nakkash equivalente.
 
-Cambios:
+### 3.6 QA de video final y fail-closed — P0, S/M
 
-1. **`nakkash assets prepare`**:
-   - Validar y descargar imágenes (solo HTTPS, tamaño máximo, MIME real, hashes).
-   - Normalizar EXIF, convertir a PNG/WebP con alfa, limitar dimensiones.
-   - Cache por hash.
-   - Rechazar rutas con `..`, esquemas raros y archivos corruptos con error
-     legible.
-2. **Recorte de foto fija**:
-   - Modelo ONNX fijado por hash (U2Net/ISNet o similar) en `nakkash ml models
-     fetch`, ejecutado en un paso de bake aparte (respetar D080: nunca en render).
-   - `--cutout auto` con fallback a modo marco y aviso claro.
-   - Sombra de contacto opcional y máscara suavizada.
-   - Criterio: una foto de producto sobre fondo claro/oscuro da un PNG con alfa
-     limpio, con borde suave, sin restos de fondo; si falla, el video sigue con
-     modo marco.
-3. **Catálogo de fondos de estudio**:
-   - Portar los 7 fondos a escenas nakkash (gradientes, luz, viñeta, grano) o
-     generarlos como PNG.
-   - `background: auto | studio-neutral | ...` en la plantilla de producto.
-   - Escena `studio` reutilizable con slots de color y luz.
-4. **Composición de escena de producto**:
-   - Generar `hero`, `zoom`, `lifestyle`, `detail`, `cta` como capas de una
-     misma escena (mejor que precomponer 5 PNG como explainer), con cámara y
-     lupa nativas.
-   - Ventaja: nakkash puede animar el cutout directamente, sin rasterizar antes.
-
-### 3.4 Plantilla de producto ReelVidra y contrato de job — P0, esfuerzo M
-
-explainer tiene:
-- `job.schema.mjs` con: `video_id`, `product.title`, `benefits` (1–3), `cta`,
-  `price`, `compareAt`, `hook`, `rating`, `reviews`, `brand`, `featureTitle`,
-  `featureDetail`, `logo`, `photos` (1–8), `script` (≤2000), `duration` (15–60),
-  `template`, `palette`, `voice`, `lang`, `fps` (24/30/60), `size`, `music`,
-  `platform`, `aspect`, `events`, `captions`, `sceneStyle`, `background`.
-- Plantillas: `product-hero` (clásica) y `product-scenes` (5 escenas), más 3D
-  opcional con ManimGX.
-- 4 formatos: 9:16, 4:5, 1:1, 16:9; caja segura por red (TikTok, Facebook,
-  YouTube).
-
-nakkash tiene un sistema de plantillas más potente (`slots`, `brief`,
-`instance`, `vary`, `batch`) pero sin plantilla de producto ni esquema de job ni
-cajas seguras por red.
+Estado verificado: `check` no tiene `--json` ni `--strict`; sale 1 con errores,
+0 con avisos y 2 con error de esquema. No existe QC del MP4.
 
 Cambios:
-
-1. **Plantilla maestra `product-scenes.json`** con slots:
-   - textos: título, marca, beneficios 1–3, precio, descuento, rating, reseñas,
-     CTA, subtítulos;
-   - medios: foto principal, foto detalle, logo, fondo;
-   - colores: fondo, acento, tarjeta, texto;
-   - opciones: estilo de caption, estilo de CTA, zoom de detalle, duración.
-   - Usar `nakkash brief` para que un agente o el Worker llene la plantilla sin
-     leer el JSON completo.
-2. **Cronómetro guiado por voz**: `nakkash voice` mide la duración real y
-   reparte los 5 beats (hero, zoom, lifestyle, detail, cta) con una duración
-   mínima y máxima por beat. Si la voz no cabe, error claro (fail closed).
-3. **Cajas seguras por red y formato**:
-   - Presets `tiktok`, `facebook`, `youtube` × `9:16`, `4:5`, `1:1`, `16:9`.
-   - `check` usa la caja del preset, no solo la zona segura general del 5 %.
-   - `nakkash render --format` o variantes por slots.
-4. **Componentes de producto como plantillas/recetas nakkash** (P1):
-   captions con resaltado, tarjeta CTA con botón, estrellas de rating, precio y
-   precio tachado, tarjeta de beneficio, lupa de detalle, badge loop, before/after,
-   price tag, logo reveal, transiciones (dip a negro 0.2 s), bloom.
-   - Preferir JSON con slots sobre código; así `vary` y `batch` funcionan gratis.
-5. **Validador de job** (P0):
-   - `nakkash product validate --job job.json` (o wrapper en ReelVidra) con el
-     mismo contrato que explainer, rechazando claves desconocidas.
-   - Criterio: un job de explainer válido se acepta tal cual y produce una
-     escena nakkash equivalente.
-
-### 3.5 QA de video final y fail-closed — P0, esfuerzo S/M
-
-explainer tiene `readcheck` (estático, antes de render) y `qc-video.mjs`
-(después de render): formato, dimensiones, fps, duración, movimiento en los
-primeros 2 s (hook), sin tramos negros o congelados > 1.2 s, pista de audio y
-loudness entre −16 y −12 LUFS. Si algo falla, el video no se entrega.
-
-nakkash tiene un `check` estático mejor que `readcheck`, pero no revisa el MP4
-final.
-
-Cambios:
-
-1. **`nakkash qc <video.mp4> [--scene scene.json] --json`**:
-   - Decodificar el MP4 y verificar: contenedor, códec, perfil, dimensiones,
-     fps, duración real vs esperada (±1 frame), faststart, pista de audio,
-     loudness y pico.
-   - Métricas de imagen: frames negros, congelados (diferencia entre frames),
-     movimiento en el primer 2 s, cambios de escena.
-   - Salida JSON con `passed`, `issues[]`, `metrics{}` y exit code ≠ 0 si falla.
-2. **Auto-QC en `render`** (opcional `--qc`): ejecutar QC al terminar y fallar
-   el comando si no pasa; no dejar MP4 "listo" si falla.
-3. **Códigos de error máquina-legibles** en todos los comandos
-   (`kind`, `code`, `message`, `fix`) para que el Worker decida callback
-   `failed` sin leer texto libre.
-4. **`check --strict`**: avisos (`W`) también fallan. Explicar en el reporte la
-   diferencia y usar `--strict` en producción.
+1. `check --json` (salida máquina-legible con `errors[]` y `warnings[]`) y
+   `check --strict` (los `W` también fallan; obligatorio en producción).
+2. **`nakkash qc <video.mp4> [--scene scene.json] --json`**: contenedor, códec,
+   perfil, dimensiones, fps, duración real vs esperada (±1 frame), `faststart`,
+   pista de audio, loudness y true peak; frames negros, congelados (>1.2 s),
+   movimiento en los primeros 2 s (hook), cambios de escena. Exit ≠ 0 si falla.
+3. `render --qc`: ejecuta QC al terminar y no deja MP4 "listo" si falla.
+4. **Códigos de error máquina-legibles** (`kind`, `code`, `message`, `fix`) en
+   todos los comandos, para que el Worker decida `failed` sin leer texto libre.
 5. Criterio: un MP4 sin audio, con 1.5 s congelado, con 10 s de negro o a
-   −20 LUFS falla el QC con un mensaje que dice exactamente qué corregir.
+   −20 LUFS falla el QC diciendo exactamente qué corregir.
 
-### 3.6 Preview y revisión rápida — P1, esfuerzo M
+### 3.7 Velocidad y distribución — P0 para SaaS, M
 
-explainer tiene servidor local con Chromium y preview de componentes. nakkash
-solo tiene `render --frame` (PNG por frame).
+Presupuesto real del run 50627742210 (593 s):
 
-Cambios:
-
-1. **`nakkash preview scene.json --port 8787`**: servidor HTTP local que renderiza
-   frames bajo demanda y los muestra en el navegador con línea de tiempo, play y
-   scrub. Sin Chromium del lado del render; el navegador del usuario solo ve
-   imágenes.
-2. **Contact sheet**: `nakkash frames scene.json --sheet 6 --out frames` que
-   arma una sola imagen con 6–12 frames (inicio, cada beat, final).
-3. **`--watch`** en preview o render de frames para re-renderizar al guardar.
-4. **Poster y preview del video**:
-   - `--poster frame.png` y `--poster-webp` (frame 0 o frame elegido).
-   - `--preview-gif` o WebP animado corto para la UI de ReelVidra.
-   - Criterio: el SaaS puede mostrar miniatura y preview antes de gastar el
-     render completo.
-
-### 3.7 Distribución y velocidad de producción — P0 para SaaS, esfuerzo M
-
-Hoy compilar nakkash cuesta **393 s por ejecución** en GitHub Actions (con
-caché). El render en sí no es el cuello de botella.
+| Paso | Tiempo | Cuello | Acción |
+|---|---:|---|---|
+| Build nakkash-cli | 393 s | compilación Rust | binario precompilado por release + checksum, o caché de `target` por hash de `Cargo.lock` + commit |
+| rembg / cutout | 113 s | modelo + Python | ISNet en `nakkash-onnx` + caché por hash de foto |
+| Componer escenas (7 fondos) | 27 s | Python PIL | composición nativa en nakkash |
+| ffmpeg install + mux | 15 s | dependencia externa | AAC nativo en nakkash, sin ffmpeg |
+| Python deps | 17 s | dependencia externa | binario único |
+| TTS + mezcla + check + build | 7 s | ok | mantener |
 
 Cambios:
+1. **Binarios precompilados** en GitHub Releases (Linux x86_64, macOS) con
+   SHA-256 y versión; hoy no hay crates publicados (`publish = false`). Cachear
+   también `target/release/nakkash` por hash de `Cargo.lock` mientras tanto.
+2. `codecs fetch` y `ml models fetch` con hash fijado y caché de Actions.
+3. `--threads N` ya existe; falta `--memory` (existe `limit_memory` en engine,
+   sin flag) y documentar `batch` en paralelo por proceso.
+4. **Meta de render**: 20 s 1080×1920 30 fps en ≤ 20 s con 2 vCPU (medir en CI
+   con `bench`).
+5. **Caché por hash** de voz, assets, fondos y fuentes.
+6. `nakkash --version --json` con versión del binario, formato de escena y
+   códecs; el pipeline falla si no coincide con la versión fijada.
+7. Criterio: pipeline tibio (binario y assets cacheados) ≤ 60 s por video.
 
-1. **Binarios precompilados** en GitHub Releases para Linux x86_64, macOS y
-   Windows (cuando esté), con checksum SHA-256 y versión.
-   - El workflow de ReelVidra descarga el binario (5–10 s) en vez de compilar.
-   - Alternativa temporal: cachear `target/release/nakkash` por hash de
-     `Cargo.lock` + commit de nakkash.
-2. **`nakkash codecs fetch` y `nakkash ml models fetch`** con hash fijado y
-   caché de Actions; error temprano si falta el códec o el modelo.
-3. **`--threads N` y presupuesto de memoria** en `render` y `batch`, para correr
-   varios jobs en un runner sin competir por CPU/memoria.
-4. **Render más rápido que tiempo real** como meta medible:
-   - Meta: video 20 s 1080×1920 30 fps en ≤ 20 s con 2 vCPU (sin contar voz ni
-     assets).
-   - `nakkash batch` hoy renderiza variantes una por una; documentar y permitir
-     paralelismo por proceso/matrix.
-5. **Caché de voz, assets, fondos y fuente** por hash: repetir un job no vuelve
-   a descargar ni a recortar.
-6. **Versionado**: `nakkash --version --json` con versión del binario, formato de
-   escena y códec H.264; el pipeline falla si la versión no es la fijada.
+### 3.8 Preview, poster y revisión — P1, M
 
-### 3.8 Documentación y pruebas — P1, esfuerzo S/M
+- `nakkash preview scene.json --port 8787`: servidor local que dibuja frames
+  bajo demanda (el navegador del usuario muestra imágenes, no hay Chromium en
+  el render).
+- Contact sheet: comando nuevo (no `frames`, que ya es replay de muestras):
+  `nakkash sheet scene.json --frames 9 --out frames/sheet.png`.
+- `--watch` para re-renderizar frame al guardar.
+- `--poster frame.png` y mini preview WebP/GIF para la UI del SaaS.
 
-1. Actualizar `docs/guide/install.md`: H.264 en Linux vía OpenH264 ya existe;
-   describir `codecs fetch`, límites de AAC y mux.
-2. Actualizar `docs/design/features.md` y `docs/design/roadmap.md`: ya existen
-   3D con luces/esferas, partículas, `ml`, GPU opcional; el estado descrito está
-   atrasado.
-3. Documento de errores y códigos de salida de `check` (0 ok, 2 error de esquema,
-   etc.) y cuándo usar `--strict`.
-4. Pruebas:
-   - Escena de referencia ReelVidra (Q20i) renderizada en CI con frames dorados
-     (0, 45, 128, 160, 260, 340, 420, 500, 580).
-   - Pruebas de `voice` (duración y tiempos por palabra), `captions` (conteo de
-     palabras y estilos), `mix` (LUFS y pico), `qc` (fallos plantados), `assets`
-     (URL inválida, imagen corrupta, sin alfa).
-   - Prueba de regresión: mismo job → mismo hash de frames.
+### 3.9 Documentación y pruebas — P1, S/M
+
+1. `docs/guide/install.md`: H.264 en Linux existe vía OpenH264
+   (`nakkash codecs fetch`, binario Cisco BSD + licencia AVC sin coste); AAC
+   solo macOS hoy; describir `codecs fetch`.
+2. `docs/design/features.md` y `roadmap.md`: actualizar estado (3D, luces,
+   partículas, `ml`, D184).
+3. Documento de errores y códigos de salida de `check` (0, 1, 2) y `--strict`.
+4. Pruebas: escena Q20i con frames dorados (0, 45, 128, 160, 260, 340, 420,
+   500, 580); pruebas de `voice`, `captions`, `mix` (LUFS/pico), `qc` (fallos
+   plantados) y `assets` (URL inválida, corrupta, sin alfa); regresión: mismo
+   job → mismo hash de frames.
 
 ---
 
-## 4. Cambios en la capa ReelVidra (no en el núcleo nakkash)
+## 4. Cambios en la capa ReelVidra (no en el núcleo)
 
-Estos no cambian el motor, pero son necesarios para que el SaaS use nakkash:
-
-1. **Driver `build-product` con nakkash**:
-   `job.json` → validar → assets (cutout + fondos) → voz + captions → mezcla →
-   `build_scene.py`/plantilla → `check --strict` → render → mux → QC → poster →
-   Drive → callback.
-2. **Fail-closed en el workflow**: el paso de `check` debe cortar el job si falla
-   (hoy usa `set +e` y sigue). Revisar también `build_scene.py` (el error del run
-   `position` como texto `"506"`).
-3. **Workflow con matrix** para hasta 10–20 jobs, caché de binario, códecs,
-   modelos rembg/ONNX y fuentes; artefactos `video.mp4`, poster y preview; subida
-   a Drive y callback `done`/`failed` con `WORKER_TOKEN`.
-4. **Tokens y secretos** fuera de logs y commits; el token del remoto no debe
-   imprimirse.
-5. **Chunks para videos largos**: si un job supera 60 s o el límite de tiempo del
-   runner, partir en segmentos y unir como hace explainer (`stitch.mjs`), o
-   renderizar en un solo paso si el render es más rápido que tiempo real.
-6. **Plantilla de job** equivalente a `job.schema.mjs` y ejemplos 15 s / 20 s /
-   30 s.
+1. **Arreglar primero** (pendiente, del run fallido):
+   - `reelvidra_q20i/build_scene.py`: `"position": [fmt_num(...), fmt_num(...)]`
+     en `card`, `card_w/card_h` y `stars` escribe strings; debe ser número.
+   - `.github/workflows/render-reelvidra-video.yml`: el paso de `check` usa
+     `set +e`; debe ser fail-closed (`set -euo pipefail`, extraer status y
+     cortar).
+   - Captions en y=1348: mover a y ≤ 1240 para TikTok (ver 3.3).
+2. Driver `build-product` con nakkash: `job.json` → validar → assets →
+   voz/captions → mezcla → plantilla/escena → `check --strict` → render → QC →
+   poster → Drive → callback.
+3. Workflow con matrix (hasta 10–20 jobs), caché de binario/códecs/modelos,
+   artefactos `video.mp4`, poster y preview; Drive + callback `done`/`failed`
+   con `WORKER_TOKEN`.
+4. Tokens y secretos fuera de logs y commits; nunca imprimir el token del remoto.
+5. Chunks para videos largos (>60 s o límite del runner): partir y unir, o
+   renderizar en un paso si el render es más rápido que tiempo real.
+6. Plantilla de job equivalente a `job.schema.mjs` y ejemplos 15/20/30 s.
 
 ---
 
-## 5. Cómo nakkash supera a explainer (metas medibles)
+## 5. Metas medibles (nakkash supera a explainer)
 
 | Meta | explainer hoy | Meta nakkash |
 |---|---|---|
-| Dependencias del render | Node 22 + Chromium + Playwright + ffmpeg + Python | 1 binario + ffmpeg (o ninguno si AAC nativo) |
+| Dependencias del render | Node 22 + Chromium + Playwright + ffmpeg + Python | 1 binario (sin Node, sin Chromium, sin Python, sin ffmpeg) |
 | Tiempo de escena/check | segundos con navegador | < 1 s |
-| Render 20 s 1080×1920 | tiempo real o más (Canvas + captura) | ≤ 20 s con 2 vCPU |
-| Peso del MP4 | ~3–8 MB | ≤ 9.3 Mbps (`web`), con techo configurable |
-| Audio | −14 LUFS, AAC 192k | −14 ± 1 LUFS, true peak ≤ −1 dBTP, ducking |
-| QA | readcheck + QC | `check --strict` + `qc` sobre el MP4, con JSON |
-| Determinismo | depende de Chromium/fuentes | mismo hash de frames en misma CPU, fuentes fijadas |
+| Render 20 s 1080×1920 | tiempo real o peor | ≤ 20 s con 2 vCPU |
+| Peso del MP4 | 3–8 MB | ≤ 9.3 Mbps (`web`), techo configurable |
+| Audio | −14 LUFS, AAC 192k | −14 ± 1 LUFS, true peak ≤ −1 dBTP, ducking −9 dB |
+| Voz | Edge TTS (no oficial) | TTS local ONNX con respaldo Edge TTS; fail-closed |
+| QA | readcheck + QC | `check --strict --json` + `qc` sobre el MP4 |
+| Determinismo | depende de Chromium/fuentes | mismo hash de frames en misma CPU |
 | Plantillas | 2 de producto | plantilla maestra con slots + `batch`/`vary` |
-| Calidad visual | Canvas 2D, sin motion blur real | float, motion blur, 3D, luces, 10-bit/ProRes cuando aplique |
+| Calidad visual | Canvas 2D | float linear-light, motion blur real, dither, 3D, luces |
+| Pipeline tibio | min | ≤ 60 s por video |
 
-Métricas de aceptación del piloto Q20i:
-
-- Mismos 20 s, 1080×1920, 30 fps, misma voz y mismos tiempos de escena.
-- `check --strict` sin errores ni avisos.
-- `qc` pasa: H.264 + AAC, loudness −14 ± 1 LUFS, sin freeze > 1.2 s, hook con
-  movimiento.
-- Comparación de frames con explainer: SSIM ≥ 0.95 por frame en las 9 muestras,
-  o diferencia visual justificada por motion blur/3D.
-- Tiempo total del pipeline tibio (binario cacheado, assets cacheados) ≤ 60 s.
+Aceptación del piloto Q20i: mismos 20 s, 1080×1920, 30 fps, misma voz y
+tiempos; `check --strict` sin errores ni avisos; `qc` pasa; captions fuera de
+la UI de TikTok; comparación de frames con explainer (SSIM ≥ 0.95 en las 9
+muestras o diferencia justificada por motion blur/3D); pipeline tibio ≤ 60 s.
 
 ---
 
 ## 6. Orden de trabajo recomendado
 
-1. **Arreglar el pipeline actual** (P0, inmediato): `position` numérico en
-   `build_scene.py`, `check` fail-closed, render + mux + frames. Confirmar que el
-   Q20i sale con nakkash.
-2. **Audio y MP4**: AAC/ mux + loudness + limitador + ducking. Sin esto no hay
-   video de producto entregable en Linux.
-3. **Voz y captions**: `nakkash voice` + `nakkash captions` o wrapper; quitar
-   Python del camino crítico.
-4. **Assets**: `assets prepare`, recorte ONNX con fallback, catálogo de fondos y
-   composición de escena de producto.
-5. **Plantilla de producto + job schema + safe boxes** y validación.
-6. **QC de video + códigos de error + fail-closed**.
-7. **Binario precompilado + cache de Actions** para bajar de ~10 min a < 1 min
-   tibio.
-8. **Preview, contact sheet, poster/preview, docs y pruebas doradas**.
-9. **Workflow SaaS**: matrix, Drive, callback, chunks.
+1. **P0 inmediato**: arreglar `build_scene.py`, `check` fail-closed y captions
+   en zona segura; confirmar que el Q20i sale con nakkash.
+2. **Audio**: AAC en Rust puro + EBU R128 + limitador + ducking (3.1).
+3. **Voz y captions**: `nakkash voice` con proveedor local + respaldo, y capa
+   `captions` nativa (3.2, 3.3).
+4. **Assets**: `assets prepare`, recorte ISNet con `nakkash-onnx`, fallback,
+   fondos y composición nativa (3.4).
+5. **Plantilla de producto + validación + cajas seguras** (3.5).
+6. **QC de video + `check --strict --json` + códigos de error** (3.6).
+7. **Binario precompilado + caché** para bajar de ~10 min a < 1 min tibio (3.7).
+8. **Preview, sheet, poster, docs y pruebas doradas** (3.8, 3.9).
+9. **Workflow SaaS**: matrix, Drive, callback, chunks (sección 4).
 
 ---
 
-## 7. Evidencia y referencias
+## 7. Evidencia y fuentes
 
+Código:
 - Run fallido: `https://github.com/albrth647-png/ReelVidra/actions/runs/50627742210`
-  (job `156219383167`).
-- Log clave: `error: comps.detail.layers[card].shapes[0].position[0]: invalid type: string "506"; expected a number`.
-- Código de audio nakkash: `crates/nakkash-encode/src/sound.rs` (AAC solo
-  macOS), `crates/nakkash-engine/src/mix.rs` (suma sin limitador).
-- `nakkash check`: `crates/nakkash-cli/src/commands/check.rs`; reglas en
+  (job `156219383167`); log: `comps.detail.layers[card].shapes[0].position[0]:
+  invalid type: string "506"; expected a number`.
+- `crates/nakkash-encode/src/sound.rs`, `crates/nakkash-encode/src/h264.rs`,
+  `crates/nakkash-engine/src/mix.rs`, `crates/nakkash-cli/src/commands/{check,mod,codecs,frames}.rs`,
+  `crates/nakkash-cli/src/main.rs`, `crates/nakkash-onnx/Cargo.toml`,
+  `crates/nakkash-ml/Cargo.toml`.
+- `docs/design/quality.md`, `docs/design/roadmap.md`, `docs/guide/install.md`,
   `skills/nakkash/SKILL.md`.
-- Docs desactualizadas: `docs/guide/install.md` (H.264 Linux), `docs/design/features.md`.
-- Pipeline explainer: `core/product/build-product.mjs`, `job.schema.mjs`,
-  `prepare-assets.mjs`, `compose.mjs`, `scene-composer.mjs`,
-  `core/render/readcheck.mjs`, `core/render/qc-video.mjs`,
-  `core/audio/tts_align.py`, `core/audio/mix_master.py`,
-  `core/audio/synth_audio.py`, `core/media/backgrounds/manifest.json`,
-  `.github/workflows/render.yml`.
-- Escena y workflow actuales: `reelvidra_q20i/build_scene.py`,
-  `reelvidra_q20i/job.json`, `.github/workflows/render-reelvidra-video.yml`.
+- explainer: `core/product/job.schema.mjs`, `core/render/qc-video.mjs`,
+  `core/render/readcheck.mjs`, `core/audio/{tts_align,mix_master}.py`,
+  `core/media/{cutout_photo.py,backgrounds/manifest.json}`,
+  `core/runtime/formats.js`.
+
+Internet (consultado 2026-12-20):
+- AAC en Rust: `https://crates.io/crates/rusty_aac`, `https://crates.io/crates/oxideav-aac`,
+  `https://docs.rs/syom/latest/syom`.
+- Loudness y limitador: `https://crates.io/crates/ebur128`,
+  `https://github.com/vanjamodrinjak21/ebur128-stream`, `https://crates.io/crates/levelize`,
+  `https://tech.ebu.ch/docs/r/r128.pdf`.
+- ONNX en Rust: `https://ort.pyke.io/`.
+- Recorte de fondo: `https://www.creativeainews.com/articles/rembg-background-removal-models-tested-2026`,
+  `https://www.rakibulinux.com/blogs/self-host-background-removal-api-rembg`,
+  `https://www.cutoutlabs.com/blog/birefnet-cpu-inference-without-losing-quality`,
+  `https://huggingface.co/withoutbg/withoutbg-openweights-onnx`.
+- TTS: `https://freeapihub.com/blog/best-free-text-to-speech-apis`,
+  `https://www.ma-no.org/en/software/mastering-local-text-to-speech-models-the-best-choices-in-2026`,
+  `https://quick-tts.com/text-to-speech/spanish/`.
+- OpenH264: `http://www.openh264.org/faq.html`.
+- Zona segura TikTok: `https://www.manypixels.co/blog/social-media-design/tiktok-ad-specs`.
