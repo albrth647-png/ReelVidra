@@ -143,18 +143,6 @@ jobs:
             --lufs=-14
           ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration -of default=noprint_wrappers=1 out/video.mp4
 
-      - name: Render sample frames
-        run: |
-          for f in 0 45 128 160 260 340 420 500 580; do
-            nakkash render build/scene.json --frame "$f" --out frames || true
-          done
-          ls -lh frames
-
-      - name: Generate golden frames (sheet)
-        run: |
-          nakkash sheet build/scene.json --frames 9 --out golden || true
-          ls -lh golden 2>/dev/null || true
-
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -163,11 +151,3 @@ jobs:
           if-no-files-found: warn
           path: |
             out/video.mp4
-            frames/
-            golden/
-            build/scene.json
-            work/check.txt
-            work/captions.json
-            work/captions.srt
-            work/events.json
-            work/mix.wav
