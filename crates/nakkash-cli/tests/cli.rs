@@ -1508,3 +1508,18 @@ fn assets_prepare_rejects_http_url() {
     let out = nakkash(&["assets", "prepare", "http://example.com/x.png", "--out", "/tmp/x.png"]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
+
+#[test]
+fn sheet_rejects_zero_frames() {
+    let out = nakkash(&["sheet", LAUNCH, "--frames", "0", "--out", "/tmp/sheet"]);
+    assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
+}
+
+#[test]
+fn sheet_renders_frames_for_launch() {
+    let dir = scratch("sheet-launch");
+    let out = dir.join("frames");
+    let run = nakkash(&["sheet", LAUNCH, "--frames", "2", "--out", out.to_str().unwrap()]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert!(stdout(&run).contains("sheet:"), "{}", stdout(&run));
+}
