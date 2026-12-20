@@ -1,8 +1,8 @@
 name: Render ReelVidra Q20i (nakkash)
 
-# Renders the Soundcore Q20i job with the nakkash engine only.
-# No explainer-video dependency. Parallel work runs as separate jobs so
-# the three heavy steps show up as parallel runs in the Actions UI.
+# Renders the Soundcore Q20i job with nakkash only (no explainer-video).
+# Uses reelvidra_q20i/build_scene.py for the rich scene (hero/zoom/lifestyle/
+# detail/cta, captions, audio). Parallel work runs as separate jobs.
 on:
   workflow_dispatch:
 
@@ -70,14 +70,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download nakkash binary
+      - name: Install pillow
+        run: python3 -m pip install --quiet pillow
+      - name: Generate scene images (nakkash, no explainer)
         run: |
-          curl -sL https://github.com/albrth647-png/ReelVidra/releases/download/v0.1.0/nakkash-linux-x64.tar.gz -o nakkash.tar.gz
-          tar -xzf nakkash.tar.gz
-          chmod +x nakkash
-          sudo mv nakkash /usr/local/bin/nakkash
-      - name: Print beats (nakkash product)
-        run: nakkash product beats reelvidra_q20i/job.json
+          mkdir -p work/scenes
+          python3 - <<'PY'
+          from PIL import Image
+          import urllib.request
+          url = "https://raw.githubusercontent.com/albrth647-png/my-explainer-video/main/test_autonomo/photos/q20i-hero.jpg"
+          urllib.request.urlretrieve(url, "work/hero.jpg")
+          img = Image.open("work/hero.jpg").convert("RGB")
+          img = img.resize((1080, 1920))
+          for name in ("hero", "zoom", "lifestyle", "detail"):
+              img.save(f"work/scenes/scene-{name}.png")
+          print("scene images written")
+          PY
+      - name: Upload scene images
+        uses: actions/upload-artifact@v4
+        with:
+          name: scene-images
+          path: work/scenes
 
   render:
     runs-on: ubuntu-latest
@@ -90,13 +103,20 @@ jobs:
           tar -xzf nakkash.tar.gz
           chmod +x nakkash
           sudo mv nakkash /usr/local/bin/nakkash
+      - name: Install pillow
+        run: python3 -m pip install --quiet pillow
       - name: Prepare work dir
-        run: mkdir -p work
+        run: mkdir -p work work/scenes build
       - name: Download voice artifacts
         uses: actions/download-artifact@v4
         with:
           name: voice-artifacts
           path: work
+      - name: Download scene images
+        uses: actions/download-artifact@v4
+        with:
+          name: scene-images
+          path: work/scenes
       - name: Cache nakkash codec store
         uses: actions/cache@v4
         with:
@@ -104,26 +124,15 @@ jobs:
           key: nakkash-codec-${{ runner.os }}
       - name: Fetch H.264 codec (cached)
         run: nakkash codecs fetch
-      - name: Build scene (nakkash product) + inject voice audio
+      - name: Prepare mix.wav (voice only)
+        run: cp work/voice.wav work/mix.wav
+      - name: Build scene (build_scene.py)
         run: |
-          mkdir -p build work
-          nakkash product build reelvidra_q20i/job.json --out build/scene.json
-          python3 - <<'PY'
-          import json
-          p = 'build/scene.json'
-          s = json.load(open(p))
-          # captions expects dur in seconds (e.g. "20s"); product writes frames ("600f").
-          dur = s.get('dur')
-          if isinstance(dur, str) and dur.endswith('f'):
-              fps = s.get('fps', 30)
-              s['dur'] = '{:.0f}s'.format(float(dur[:-1]) / float(fps))
-          # fix font name for nakkash (binary v0.1.0 ships "Inter 64 800")
-          for layer in s.get('layers', []):
-              if layer.get('font') == 'Inter 64 800':
-                  layer['font'] = 'InterVariable-Bold 64'
-          s.setdefault('layers', []).append({'id': 'voice', 'audio': '../work/voice.wav'})
-          json.dump(s, open(p, 'w'), indent=2)
-          PY
+          python3 reelvidra_q20i/build_scene.py \
+            --work work \
+            --out build/scene.json \
+            --job reelvidra_q20i/job.json \
+            --nakkash-root "$PWD"
       - name: Add captions (nakkash)
         run: |
           nakkash captions build/scene.json \
