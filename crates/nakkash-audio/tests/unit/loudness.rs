@@ -42,10 +42,7 @@ fn a_stereo_sine_reads_its_peak_level_less_a_twentieth() {
     let sound = channels(&sine(2.0, 0.1, 1000.0), 2);
     let loudness = measure(&sound);
     // A 1000 Hz stereo sine at -20 dBFS peak reads about -20 LUFS.
-    assert!(
-        (loudness.integrated + 20.05).abs() < 0.25,
-        "{loudness:?}"
-    );
+    assert!((loudness.integrated + 20.05).abs() < 0.25, "{loudness:?}");
     assert!((loudness.true_peak + 20.0).abs() < 0.2, "{loudness:?}");
 }
 
@@ -127,10 +124,7 @@ fn normalize_lifts_a_quiet_mix_to_the_target_without_overshoot() {
     let sound = channels(&sine(2.0, 0.05, 1000.0), 2);
     let out = normalize(&sound, -14.0, -1.0);
     let measured = measure(&out);
-    assert!(
-        (measured.integrated + 14.0).abs() < 0.2,
-        "{measured:?}"
-    );
+    assert!((measured.integrated + 14.0).abs() < 0.2, "{measured:?}");
     assert!(measured.true_peak <= -0.8, "{measured:?}");
 }
 

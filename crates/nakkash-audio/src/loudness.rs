@@ -138,8 +138,7 @@ fn interpolation(phase: usize) -> [f64; (2 * TAPS) as usize] {
 /// The largest true peak of `sound`, as a linear amplitude: every sample
 /// and every phase between samples, through a Hann-windowed sinc.
 fn true_peak_linear(sound: &Sound) -> f64 {
-    let phases: Vec<[f64; (2 * TAPS) as usize]> =
-        (1..OVERSAMPLING).map(interpolation).collect();
+    let phases: Vec<[f64; (2 * TAPS) as usize]> = (1..OVERSAMPLING).map(interpolation).collect();
     let mut peak = 0.0_f64;
     for channel in sound.channels() {
         let frames = channel.len();

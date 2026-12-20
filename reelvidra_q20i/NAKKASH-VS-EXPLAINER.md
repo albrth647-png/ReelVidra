@@ -8,6 +8,28 @@ entrega automática.
 Esta versión re-verifica cada afirmación de la v1 contra el código real y
 contra fuentes de internet de diciembre de 2026.
 
+## Principio: se conserva la arquitectura de nakkash
+
+Este documento no propone copiar la arquitectura de explainer-video (Node,
+Chromium, Python). Lo que explainer hace se lleva a la forma propia de nakkash:
+
+- Un solo binario Rust y sus crates; sin Node, sin Chromium, sin Python y sin
+  ffmpeg en el render.
+- La escena sigue siendo el JSON de nakkash (`comps`, `layers`, `anim`,
+  `check`); las plantillas siguen siendo `slots`, `brief`, `instance`, `vary`
+  y `batch`.
+- Cada pieza nueva es un comando o una opción de nakkash (`voice`, `captions`,
+  `assets prepare`, `qc`), con tests y registro de decisión (D<numero>), no un
+  script externo.
+- El bake (recorte ONNX, voz, assets) sigue separado del render (D080): el
+  render no descarga archivos ni ejecuta redes neuronales.
+- Se reutilizan los crates y capacidades que nakkash ya tiene: `nakkash-onnx`
+  con `ort`, `nakkash-audio`, `nakkash-ml`, `nakkash-encode`.
+
+De explainer se toma el contrato de producto y las metas de calidad (qué
+campos tiene un job, qué caja segura usa TikTok, qué loudness pide el
+mercado), no su código.
+
 ## 0. Resumen de la verificación (v1 → v2)
 
 | Afirmación v1 | Evidencia | Veredicto |
