@@ -1,5 +1,14 @@
 {
   "name": "product-scenes",
+  "version": 1,
+  "engine": "nakkash",
+  "platforms": {
+    "tiktok": { "left": 120, "right": 120, "top": 240, "bottom": 660, "width": 1080, "height": 1920 },
+    "youtube": { "left": 100, "right": 200, "top": 250, "bottom": 300, "width": 1080, "height": 1920 },
+    "instagram": { "left": 60, "right": 60, "top": 108, "bottom": 320, "width": 1080, "height": 1920 }
+  },
+  "durations": [15, 20, 30, 60],
+  "fps": 30,
   "slots": {
     "title": "string",
     "brand": "string",
@@ -18,12 +27,38 @@
     "text": "color",
     "duration": "number",
     "platform": "string",
-    "caption_style": "string"
+    "caption_style": "string",
+    "voice": "string",
+    "lang": "string",
+    "music": "string"
   },
-  "safe_zones": {
-    "tiktok": { "left": 120, "right": 120, "top": 240, "bottom": 660 },
-    "youtube": { "left": 100, "right": 200, "top": 250, "bottom": 300 },
-    "instagram": { "left": 60, "right": 60, "top": 108, "bottom": 320 }
+  "beats": [
+    { "id": "hook", "start": 0.0, "end_ratio": 0.15, "type": "hook", "visual": "photo_ken_burns", "position": "upper_middle", "text": "title" },
+    { "id": "benefits", "start_ratio": 0.15, "end_ratio": 0.5, "type": "benefits", "visual": "pills_animated", "position": "center", "text": "benefits" },
+    { "id": "price", "start_ratio": 0.5, "end_ratio": 0.75, "type": "price", "visual": "price_punch", "position": "center", "text": "price" },
+    { "id": "detail", "start_ratio": 0.75, "end_ratio": 0.9, "type": "detail", "visual": "photo_detail", "position": "center", "text": "benefits[0]" },
+    { "id": "cta", "start_ratio": 0.9, "end_ratio": 1.0, "type": "cta", "visual": "button_bounce", "position": "lower_middle", "text": "cta" }
+  ],
+  "voice_sync": {
+    "provider": "edge-tts",
+    "boundary": "WordBoundary",
+    "fail_closed_on_duration": true,
+    "max_overrun_seconds": 1.0
   },
-  "durations": [15, 20, 30, 60]
+  "components": {
+    "photo_ken_burns": { "motion": "push_in", "scale_from": 1.0, "scale_to": 1.08, "easing": "ease_in_out" },
+    "pills_animated": { "stagger_ms": 120, "entrance": "fade_up", "easing": "ease_out" },
+    "price_punch": { "scale_from": 0.6, "scale_to": 1.0, "easing": "elastic_out", "flash": true },
+    "photo_detail": { "motion": "drift", "scale": 1.02 },
+    "button_bounce": { "bounce": true, "scale": 1.05, "easing": "elastic_out" }
+  },
+  "qc": {
+    "min_nonblack_pixels_pct": 5,
+    "min_scene_changes": 2,
+    "max_freeze_seconds": 1.2,
+    "max_black_seconds": 0.5,
+    "hook_motion_within_seconds": 2.0
+  }
 }
+RUST
+echo done
