@@ -17,7 +17,8 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     if args.frames == 0 {
         return Err(Diagnostic::new(Kind::Invalid, "--frames must be > 0"));
     }
-    let text = fs::read_to_string(&args.scene).map_err(|e| Diagnostic::io("read", &args.scene, &e))?;
+    let text =
+        fs::read_to_string(&args.scene).map_err(|e| Diagnostic::io("read", &args.scene, &e))?;
     let v: serde_json::Value = serde_json::from_str(&text)
         .map_err(|e| Diagnostic::new(Kind::Invalid, format!("bad JSON: {e}")))?;
     let fps = v.get("fps").and_then(|x| x.as_f64()).unwrap_or(30.0);
@@ -55,10 +56,13 @@ pub fn run(args: &Args) -> Result<ExitCode> {
                 return Err(Diagnostic::new(
                     Kind::Invalid,
                     format!("render exited with {s}"),
-                ))
+                ));
             }
             Err(e) => {
-                return Err(Diagnostic::new(Kind::Io, format!("could not run render: {e}")))
+                return Err(Diagnostic::new(
+                    Kind::Io,
+                    format!("could not run render: {e}"),
+                ));
             }
         }
     }

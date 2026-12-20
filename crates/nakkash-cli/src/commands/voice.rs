@@ -49,13 +49,12 @@ pub struct Args {
 pub fn run(args: &Args) -> Result<ExitCode> {
     let text = match (&args.text, &args.script_file) {
         (Some(t), _) => t.clone(),
-        (_, Some(p)) => fs::read_to_string(p)
-            .map_err(|e| Diagnostic::io("read", p, &e))?,
+        (_, Some(p)) => fs::read_to_string(p).map_err(|e| Diagnostic::io("read", p, &e))?,
         _ => {
             return Err(Diagnostic::new(
                 Kind::Invalid,
                 "give the text with --text or --script-file",
-            ))
+            ));
         }
     };
     let text = text.trim().to_owned();
@@ -64,7 +63,14 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     }
 
     // Cache key: hash of everything that changes the audio.
-    let key = cache_key(&text, &args.voice, &args.rate, &args.pitch, &args.lang, &args.provider);
+    let key = cache_key(
+        &text,
+        &args.voice,
+        &args.rate,
+        &args.pitch,
+        &args.lang,
+        &args.provider,
+    );
     let cache_dir = args
         .cache_dir
         .clone()
@@ -89,7 +95,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
                 return Err(Diagnostic::new(
                     Kind::Invalid,
                     format!("unknown provider `{other}`; use edge or local"),
-                ))
+                ));
             }
         };
         fs::create_dir_all(&cache_dir).map_err(|e| Diagnostic::io("create", &cache_dir, &e))?;
@@ -107,7 +113,11 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     if let Some(max) = args.max_seconds {
         // Rough check: parse duration from cues JSON.
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&cues_json) {
-            if let Some(last) = v.get("cues").and_then(|c| c.as_array()).and_then(|a| a.last()) {
+            if let Some(last) = v
+                .get("cues")
+                .and_then(|c| c.as_array())
+                .and_then(|a| a.last())
+            {
                 if let Some(end) = last.get("end").and_then(|e| e.as_f64()) {
                     if end > max {
                         return Err(Diagnostic::new(
@@ -139,7 +149,14 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn cache_key(text: &str, voice: &str, rate: &str, pitch: &str, lang: &str, provider: &str) -> String {
+fn cache_key(
+    text: &str,
+    voice: &str,
+    rate: &str,
+    pitch: &str,
+    lang: &str,
+    provider: &str,
+) -> String {
     let mut h = Sha256::new();
     h.update(text.as_bytes());
     h.update(voice.as_bytes());
@@ -186,13 +203,13 @@ fn run_edge_tts(args: &Args, text: &str) -> Result<(Vec<u8>, String)> {
             return Err(Diagnostic::new(
                 Kind::Invalid,
                 format!("edge-tts exited with {s}"),
-            ))
+            ));
         }
         Err(e) => {
             return Err(Diagnostic::new(
                 Kind::Io,
                 format!("could not run edge-tts ({e}); install it with `pip install edge-tts`"),
-            ))
+            ));
         }
     }
 
@@ -232,7 +249,11 @@ fn srt_time_to_seconds(t: &str) -> f64 {
 fn srt_to_cues(srt: &str) -> Vec<serde_json::Value> {
     let mut cues = Vec::new();
     for block in srt.replace("\r\n", "\n").split("\n\n") {
-        let lines: Vec<&str> = block.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        let lines: Vec<&str> = block
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
         if lines.is_empty() {
             continue;
         }
@@ -324,4 +345,3 @@ fn seconds_to_srt(t: f64) -> String {
     let ms = ((t - t.floor()) * 1000.0).round() as u32;
     format!("{:02}:{:02}:{:02},{:03}", h, m, s, ms)
 }
-

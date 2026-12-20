@@ -45,28 +45,42 @@ pub fn run(args: &Args) -> Result<ExitCode> {
             return Err(Diagnostic::new(
                 Kind::Invalid,
                 format!("ffprobe failed: {}", String::from_utf8_lossy(&o.stderr)),
-            ))
+            ));
         }
         Err(e) => {
             return Err(Diagnostic::new(
                 Kind::Io,
                 format!("could not run ffprobe ({e}); install ffmpeg"),
-            ))
+            ));
         }
     };
     let info: serde_json::Value = serde_json::from_str(&String::from_utf8_lossy(&probe.stdout))
         .map_err(|e| Diagnostic::new(Kind::Invalid, format!("bad ffprobe output: {e}")))?;
 
-    let streams = info.get("streams").and_then(|s| s.as_array()).cloned().unwrap_or_default();
-    let format = info.get("format").cloned().unwrap_or(serde_json::Value::Null);
+    let streams = info
+        .get("streams")
+        .and_then(|s| s.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let format = info
+        .get("format")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
 
-    let video_stream = streams.iter().find(|s| s.get("codec_type").and_then(|c| c.as_str()) == Some("video"));
-    let audio_stream = streams.iter().find(|s| s.get("codec_type").and_then(|c| c.as_str()) == Some("audio"));
+    let video_stream = streams
+        .iter()
+        .find(|s| s.get("codec_type").and_then(|c| c.as_str()) == Some("video"));
+    let audio_stream = streams
+        .iter()
+        .find(|s| s.get("codec_type").and_then(|c| c.as_str()) == Some("audio"));
 
     let mut issues: Vec<String> = Vec::new();
 
     // Container.
-    let format_name = format.get("format_name").and_then(|v| v.as_str()).unwrap_or("");
+    let format_name = format
+        .get("format_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     if !format_name.contains("mp4") && !format_name.contains("mov") {
         issues.push(format!("container not mp4/mov: {format_name}"));
     }
@@ -76,8 +90,15 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         Some(s) => {
             let w = s.get("width").and_then(|v| v.as_i64()).unwrap_or(0);
             let h = s.get("height").and_then(|v| v.as_i64()).unwrap_or(0);
-            let codec = s.get("codec_name").and_then(|v| v.as_str()).unwrap_or("").to_owned();
-            let fps_str = s.get("r_frame_rate").and_then(|v| v.as_str()).unwrap_or("0/1");
+            let codec = s
+                .get("codec_name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_owned();
+            let fps_str = s
+                .get("r_frame_rate")
+                .and_then(|v| v.as_str())
+                .unwrap_or("0/1");
             let fps = parse_rate(fps_str);
             (w, h, fps, codec)
         }
@@ -93,7 +114,9 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     // Expected from scene.
     let (exp_w, exp_h, exp_fps, exp_dur) = expected_from_scene(args.scene.as_deref());
     if exp_w > 0 && (width as i64 != exp_w || height as i64 != exp_h) {
-        issues.push(format!("dimensions {width}x{height}, expected {exp_w}x{exp_h}"));
+        issues.push(format!(
+            "dimensions {width}x{height}, expected {exp_w}x{exp_h}"
+        ));
     }
     if exp_fps > 0.0 && (fps - exp_fps).abs() > 0.01 {
         issues.push(format!("fps {fps:.3}, expected {exp_fps:.3}"));
@@ -115,8 +138,16 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     // Audio.
     let (acodec, arate, ach) = match audio_stream {
         Some(s) => {
-            let codec = s.get("codec_name").and_then(|v| v.as_str()).unwrap_or("").to_owned();
-            let rate = s.get("sample_rate").and_then(|v| v.as_str()).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
+            let codec = s
+                .get("codec_name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_owned();
+            let rate = s
+                .get("sample_rate")
+                .and_then(|v| v.as_str())
+                .and_then(|x| x.parse::<u32>().ok())
+                .unwrap_or(0);
             let ch = s.get("channels").and_then(|v| v.as_i64()).unwrap_or(0) as u32;
             (codec, rate, ch)
         }
@@ -156,7 +187,10 @@ pub fn run(args: &Args) -> Result<ExitCode> {
                 let l = loudness::measure(&sound);
                 if l.integrated.is_finite() {
                     if (l.integrated + 14.0).abs() > 1.0 {
-                        issues.push(format!("loudness {:.2} LUFS, expected -14 +/- 1", l.integrated));
+                        issues.push(format!(
+                            "loudness {:.2} LUFS, expected -14 +/- 1",
+                            l.integrated
+                        ));
                     }
                     if l.true_peak > -1.0 + 1e-9 {
                         issues.push(format!("true peak {:.2} dBTP, expected <= -1", l.true_peak));
@@ -240,7 +274,10 @@ fn expected_from_scene(scene: Option<&Path>) -> (i64, i64, f64, f64) {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
         return (1080, 1920, 30.0, 0.0);
     };
-    let size = v.get("size").and_then(|s| s.as_str()).unwrap_or("1080x1920");
+    let size = v
+        .get("size")
+        .and_then(|s| s.as_str())
+        .unwrap_or("1080x1920");
     let mut parts = size.split('x');
     let w: i64 = parts.next().and_then(|p| p.parse().ok()).unwrap_or(1080);
     let h: i64 = parts.next().and_then(|p| p.parse().ok()).unwrap_or(1920);

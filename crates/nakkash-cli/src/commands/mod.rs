@@ -1,6 +1,7 @@
 //! The commands behind the `nakkash` binary; each one opens a
 //! [`Session`](nakkash_engine::Session) and prints what it returns.
 
+pub mod assets;
 pub mod at;
 pub mod batch;
 pub mod bench;
@@ -21,15 +22,14 @@ pub mod inspect;
 pub mod instance;
 #[cfg(feature = "ml")]
 pub mod ml;
-pub mod assets;
-pub mod product;
 pub mod preview;
 pub mod probe;
-pub mod sheet;
+pub mod product;
 pub mod qc;
 pub mod reduce;
 pub mod render;
 pub mod roles;
+pub mod sheet;
 pub mod skill;
 pub mod slots;
 pub mod trace;

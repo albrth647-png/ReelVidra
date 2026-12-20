@@ -861,7 +861,12 @@ impl Command {
             Command::Ml { command } => command.file(),
             Command::Skill { command } => return command.file(),
             Command::Fuzz { command } => return command.file(),
-            Command::Probe | Command::Codecs { .. } | Command::Assets { .. } | Command::Product { .. } | Command::Sheet { .. } | Command::Preview { .. } => return None,
+            Command::Probe
+            | Command::Codecs { .. }
+            | Command::Assets { .. }
+            | Command::Product { .. }
+            | Command::Sheet { .. }
+            | Command::Preview { .. } => return None,
         })
     }
 }
@@ -1002,14 +1007,14 @@ fn main() -> ExitCode {
         }),
         Command::Qc { video, scene, json } => {
             commands::qc::run(&commands::qc::Args { video, scene, json })
-        },
+        }
         Command::Assets { action } => action.run(),
         Command::Preview { scene, port } => {
             commands::preview::run(&commands::preview::Args { scene, port })
-        },
+        }
         Command::Sheet { scene, frames, out } => {
             commands::sheet::run(&commands::sheet::Args { scene, frames, out })
-        },
+        }
         Command::Product { command } => command.run(),
         Command::Bench {
             briefs,

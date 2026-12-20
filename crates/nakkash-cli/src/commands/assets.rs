@@ -65,11 +65,17 @@ pub struct Args {
 pub fn run(args: &Args) -> Result<ExitCode> {
     // Reject traversal and non-https URLs.
     if args.input.contains("..") {
-        return Err(Diagnostic::new(Kind::Invalid, "path traversal is not allowed"));
+        return Err(Diagnostic::new(
+            Kind::Invalid,
+            "path traversal is not allowed",
+        ));
     }
     let is_url = args.input.starts_with("http://") || args.input.starts_with("https://");
     if is_url && !args.input.starts_with("https://") {
-        return Err(Diagnostic::new(Kind::Invalid, "only https:// URLs are allowed"));
+        return Err(Diagnostic::new(
+            Kind::Invalid,
+            "only https:// URLs are allowed",
+        ));
     }
 
     let cache_dir = args
@@ -96,19 +102,22 @@ pub fn run(args: &Args) -> Result<ExitCode> {
                 return Err(Diagnostic::new(
                     Kind::Invalid,
                     format!("curl exited with {s}"),
-                ))
+                ));
             }
             Err(e) => {
                 return Err(Diagnostic::new(
                     Kind::Io,
                     format!("could not run curl ({e})"),
-                ))
+                ));
             }
         }
     } else {
         let p = Path::new(&args.input);
         if p.is_absolute() {
-            return Err(Diagnostic::new(Kind::Invalid, "absolute paths are not allowed"));
+            return Err(Diagnostic::new(
+                Kind::Invalid,
+                "absolute paths are not allowed",
+            ));
         }
         fs::copy(p, &tmp).map_err(|e| Diagnostic::io("copy", p, &e))?;
     }
@@ -122,11 +131,18 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     if bytes.len() as u64 > args.max_bytes {
         return Err(Diagnostic::new(
             Kind::Invalid,
-            format!("asset is {} bytes, over the {} limit", bytes.len(), args.max_bytes),
+            format!(
+                "asset is {} bytes, over the {} limit",
+                bytes.len(),
+                args.max_bytes
+            ),
         ));
     }
     if !is_image(&bytes) {
-        return Err(Diagnostic::new(Kind::Invalid, "not a recognised image (PNG/JPEG/WebP)"));
+        return Err(Diagnostic::new(
+            Kind::Invalid,
+            "not a recognised image (PNG/JPEG/WebP)",
+        ));
     }
 
     // Content hash.
@@ -144,7 +160,11 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     }
     fs::copy(&cached, &args.out).map_err(|e| Diagnostic::io("write", &args.out, &e))?;
 
-    println!("asset prepared: {} (sha256 {})", args.out.display(), &hash[..12]);
+    println!(
+        "asset prepared: {} (sha256 {})",
+        args.out.display(),
+        &hash[..12]
+    );
     Ok(ExitCode::SUCCESS)
 }
 

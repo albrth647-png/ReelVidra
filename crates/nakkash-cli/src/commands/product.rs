@@ -35,7 +35,9 @@ fn validate(job: &PathBuf) -> Result<ExitCode> {
     let text = fs::read_to_string(job).map_err(|e| Diagnostic::io("read", job, &e))?;
     let v: Value = serde_json::from_str(&text)
         .map_err(|e| Diagnostic::new(Kind::Invalid, format!("bad JSON: {e}")))?;
-    let obj = v.as_object().ok_or_else(|| Diagnostic::new(Kind::Invalid, "job must be an object"))?;
+    let obj = v
+        .as_object()
+        .ok_or_else(|| Diagnostic::new(Kind::Invalid, "job must be an object"))?;
 
     let mut issues: Vec<String> = Vec::new();
     for key in ["title", "photo", "duration", "platform"] {

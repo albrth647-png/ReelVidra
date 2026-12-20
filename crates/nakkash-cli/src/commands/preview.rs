@@ -16,7 +16,8 @@ pub struct Args {
 }
 
 pub fn run(args: &Args) -> Result<()> {
-    let text = fs::read_to_string(&args.scene).map_err(|e| Diagnostic::io("read", &args.scene, &e))?;
+    let text =
+        fs::read_to_string(&args.scene).map_err(|e| Diagnostic::io("read", &args.scene, &e))?;
     let v: serde_json::Value = serde_json::from_str(&text)
         .map_err(|e| Diagnostic::new(Kind::Invalid, format!("bad JSON: {e}")))?;
     let fps = v.get("fps").and_then(|x| x.as_f64()).unwrap_or(30.0);
@@ -31,7 +32,10 @@ pub fn run(args: &Args) -> Result<()> {
 
     let listener = TcpListener::bind(format!("127.0.0.1:{}", args.port))
         .map_err(|e| Diagnostic::new(Kind::Io, format!("bind: {e}")))?;
-    println!("preview: http://127.0.0.1:{}  ({} frames)", args.port, total);
+    println!(
+        "preview: http://127.0.0.1:{}  ({} frames)",
+        args.port, total
+    );
     for stream in listener.incoming() {
         let mut stream = match stream {
             Ok(s) => s,
@@ -40,7 +44,13 @@ pub fn run(args: &Args) -> Result<()> {
         let mut buf = [0u8; 4096];
         let n = stream.read(&mut buf).unwrap_or(0);
         let req = String::from_utf8_lossy(&buf[..n]);
-        let path = req.lines().next().unwrap_or("").split_whitespace().nth(1).unwrap_or("/");
+        let path = req
+            .lines()
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .nth(1)
+            .unwrap_or("/");
         if path == "/" {
             let html = format!(
                 "<!doctype html><html><head><meta charset=utf-8><title>preview</title></head><body>\
@@ -89,7 +99,11 @@ fn ensure_frame(bin: &Path, scene: &Path, idx: u32, cache: &Path) -> Option<Vec<
     fs::read(&p).ok()
 }
 
-fn write_response(stream: &mut std::net::TcpStream, ctype: &str, body: &[u8]) -> std::io::Result<()> {
+fn write_response(
+    stream: &mut std::net::TcpStream,
+    ctype: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
     write!(
         stream,
         "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
