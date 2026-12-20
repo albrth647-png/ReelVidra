@@ -250,8 +250,8 @@ Diseño recomendado:
 
 Estado (2026-12-20): `check --json` y `check --strict` hechos. `nakkash qc`
 hecho para contenedor, códec, dims, fps, duración, audio, loudness y faststart.
-Pendiente: QC por frames (negros, congelados, hook, cambios de escena) y
-`render --qc`.
+QC por frames (negros, congelados, hook, cambios de escena) añadido a
+`nakkash qc`. Pendiente: `render --qc`.
 
 Cambios:
 1. `check --json` (salida máquina-legible con `errors[]` y `warnings[]`) y
