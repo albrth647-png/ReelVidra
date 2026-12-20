@@ -64,3 +64,43 @@ Status: pending.
 - Compile error fixed: `audio_report::voice` now dereferences `Arc<Sound>` (`&*sound(route)?`).
 - Clippy: `needless_borrows_for_generic_args` in `mix_ducked` handled with allow attribute.
 - rustfmt: auto-applied from CI diff.
+
+## Phase 3 — Dependencies and security
+- deny.toml allows only permissive licences (MIT, Apache-2.0, BSD, ISC, Unicode-3.0, Zlib, CDLA-Permissive-2.0). Exceptions: webpki-roots (CDLA), libbz2-rs-sys (bzip2).
+- cargo audit and cargo deny run in CI (deny job). cargo machete runs in hygiene job.
+- unsafe code is forbidden in workspace; only platform bindings allowed (D48). Verified by boundaries test.
+- No new findings.
+
+## Phase 4 — Coverage and tests
+- CI coverage floor: 85% global (llvm-cov), 80% for audio+encode.
+- Property tests (proptest) and fuzzing exist (nakkash fuzz).
+- Tests added: product_validate_ok, product_validate_bad.
+- Gap: no tests yet for voice, qc, assets, product beats, sheet, preview.
+
+## Phase 5 — Application security
+- Input validation via Session/engine; CLI args via clap.
+- checked/saturating arithmetic present (28 uses in engine).
+- Resource limits: --threads, --mem-mib flags.
+- No crypto in engine; constant-time not applicable.
+
+## Phase 6 — Performance and benchmarks
+- Not verified locally (no cargo). CI examples job runs shipped examples.
+- Target: render <=20s for 20s 1080x1920; pipeline <=60s. Pending measurement.
+
+## Phase 7 — QC and determinism
+- check --strict and --json implemented.
+- qc command implemented (container, codec, dims, fps, duration, audio, loudness, faststart, frames).
+- Golden frames directory exists (reelvidra_q20i/golden/).
+- Determinism (same job -> same hash) not yet verified.
+
+## Phase 8 — CI gates
+- Matrix: Linux only (ubuntu-latest). No macOS/Windows cross-compile in CI.
+- Toolchain pinned via rust-toolchain.toml. Feature matrix: ml feature checked separately.
+- Release pipeline: release-nakkash.yml exists.
+- Gap: no cross-compile matrix for macOS/Windows.
+
+## Phase 9 — Report summary
+- Critical: none found.
+- High: none.
+- Medium: missing tests for new commands; missing cross-compile matrix.
+- Low: product build integration pending.
