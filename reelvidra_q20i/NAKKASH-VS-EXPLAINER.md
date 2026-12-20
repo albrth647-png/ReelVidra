@@ -125,8 +125,14 @@ loudness EBU R128 con limitador (`--lufs`, `--true-peak`, D229), el ducking
 nativo (`--duck voice`, D230) y el informe de audio en `check` (D231).
 Hecho también: el workflow de ReelVidra usa la capa de audio nativa y
 `--lufs -14 --true-peak -1` (sin mux ffmpeg) y las captions suben a y=1168
-(fuera de la UI de TikTok). Pendiente: sustituir `mix_master.py` por capas
-de voz, música y SFX separadas con `--duck voice` y síntesis nativa (P1).
+(fuera de la UI de TikTok). Captions nativas (D232): `nakkash captions` desde
+SRT/JSON, medidas en las fuentes propias del motor. `check` gana `--strict`
+(avisos también fallan) y `--json` (salida máquina-legible). `build_scene.py`
+deja de generar captions en Python y el workflow las añade con `nakkash captions`.
+El paso de check del workflow es fail-closed (`set -euo pipefail` + `--strict`).
+Pendiente: sustituir `mix_master.py` por capas de voz, música y SFX separadas
+con `--duck voice` y síntesis nativa (P1), y verificar el render completo
+del Q20i con el flujo nuevo (run disparado, sin esperar resultado).
 
 Cambios:
 1. **AAC-LC en Rust puro** (`rusty_aac` v2.3.x, o `syom`/`oxideav-aac` como
