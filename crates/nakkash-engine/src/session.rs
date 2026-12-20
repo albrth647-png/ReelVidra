@@ -847,7 +847,7 @@ impl Session {
             false => {
                 let seconds = f64::from(frames.end.saturating_sub(frames.start)) / fps;
                 for route in &voice {
-                    crate::audio_report::voice(&sound(route)?, seconds, fps, &mut report);
+                    crate::audio_report::voice(&*sound(route)?, seconds, fps, &mut report);
                 }
             }
         }
