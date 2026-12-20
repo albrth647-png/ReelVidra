@@ -225,8 +225,8 @@ fn number(value: Option<&Json>) -> Option<f64> {
 
 /// The cues of a captions JSON: a list, or an object with a `cues` list.
 fn parse_json(text: &str) -> Result<Vec<Cue>> {
-    let raw: Json = serde_json::from_str(text)
-        .map_err(|e| Diagnostic::syntax(format!("invalid JSON: {e}")))?;
+    let raw: Json =
+        serde_json::from_str(text).map_err(|e| Diagnostic::syntax(format!("invalid JSON: {e}")))?;
     let list = match &raw {
         Json::Array(items) => items.clone(),
         Json::Object(map) => map
@@ -249,9 +249,8 @@ fn parse_json(text: &str) -> Result<Vec<Cue>> {
         let start = number(item.get("start")).ok_or_else(|| {
             Diagnostic::new(Kind::Invalid, format!("cue {n} has no `start` time"))
         })?;
-        let end = number(item.get("end")).ok_or_else(|| {
-            Diagnostic::new(Kind::Invalid, format!("cue {n} has no `end` time"))
-        })?;
+        let end = number(item.get("end"))
+            .ok_or_else(|| Diagnostic::new(Kind::Invalid, format!("cue {n} has no `end` time")))?;
         let text = item["text"].as_str().unwrap_or("").trim();
         if text.is_empty() {
             return Err(Diagnostic::new(
@@ -478,8 +477,8 @@ fn layers(
 /// platform, style or cue, a font that lacks the text, or a file that
 /// cannot be written.
 pub fn run(args: &Args) -> Result<ExitCode> {
-    let text = fs::read_to_string(&args.scene)
-        .map_err(|e| Diagnostic::io("read", &args.scene, &e))?;
+    let text =
+        fs::read_to_string(&args.scene).map_err(|e| Diagnostic::io("read", &args.scene, &e))?;
     let mut raw: Json = serde_json::from_str(&text)
         .map_err(|e| Diagnostic::syntax(format!("invalid JSON: {e}")))?;
     let session = Session::open(&args.scene)?;
@@ -504,7 +503,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     list.retain(|layer| {
         layer["id"]
             .as_str()
-            .is_none_or(|id| !id.starts_with(CAPTION_PREFIX))
+            .map_or(true, |id| !id.starts_with(CAPTION_PREFIX))
     });
     list.extend(made);
     // The result reads as a scene before it is written.

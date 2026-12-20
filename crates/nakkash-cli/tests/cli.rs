@@ -1415,15 +1415,15 @@ fn captions_add_a_box_and_a_line_per_cue_inside_the_safe_area() {
     let scene = dir.join("scene.json");
     fs::write(
         &scene,
-        r#"{"nakkash":1,"size":"1080x1920","fps":30,"dur":"4s","layers":[
-          {"id":"bg","rect":"1080x1920","fill":"#000000"}]}"#,
+        r##"{"nakkash":1,"size":"1080x1920","fps":30,"dur":"4s","layers":[
+          {"id":"bg","rect":"1080x1920","fill":"#000000"}]}"##,
     )
     .unwrap();
     let cues = dir.join("cues.json");
     fs::write(
         &cues,
-        r#"{"cues":[{"start":0.0,"end":2.0,"text":"Hola marca"},
-          {"start":2.0,"end":4.0,"text":"Compra ya"}]}"#,
+        r##"{"cues":[{"start":0.0,"end":2.0,"text":"Hola marca"},
+          {"start":2.0,"end":4.0,"text":"Compra ya"}]}"##,
     )
     .unwrap();
     let path = scene.to_str().expect("utf-8 path");
