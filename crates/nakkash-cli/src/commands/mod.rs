@@ -21,6 +21,7 @@ pub mod inspect;
 pub mod instance;
 #[cfg(feature = "ml")]
 pub mod ml;
+pub mod assets;
 pub mod probe;
 pub mod qc;
 pub mod reduce;

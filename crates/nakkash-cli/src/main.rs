@@ -278,6 +278,11 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Prepare and cache assets (images).
+    Assets {
+        #[command(subcommand)]
+        action: commands::assets::AssetsCommand,
+    },
     /// Run an agent on every brief of a set and record what each run cost
     /// and what `check` finds in the scene it wrote; scores nothing.
     Bench {
@@ -829,7 +834,7 @@ impl Command {
             Command::Ml { command } => command.file(),
             Command::Skill { command } => return command.file(),
             Command::Fuzz { command } => return command.file(),
-            Command::Probe | Command::Codecs { .. } => return None,
+            Command::Probe | Command::Codecs { .. } | Command::Assets { .. } => return None,
         })
     }
 }
@@ -973,6 +978,7 @@ fn main() -> ExitCode {
             scene,
             json,
         }),
+        Command::Assets { action } => action.run(),
         Command::Bench {
             briefs,
             agent,

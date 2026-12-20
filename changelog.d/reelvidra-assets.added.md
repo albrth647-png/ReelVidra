@@ -1,0 +1,1 @@
+- `nakkash assets prepare` validates and caches images (https or relative path).
