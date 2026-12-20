@@ -657,14 +657,13 @@ fn render_to_an_mp4_file_writes_a_video() {
     let file = out.to_str().expect("utf-8 path");
     let run = nakkash(&["render", &scene, "--frames", "0-5", "--out", file]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
-    // The platform's own codec by default.
-    let codec = match cfg!(target_os = "macos") {
-        true => "H.264",
-        false => "AV1",
-    };
-    assert_eq!(
-        stdout(&run),
-        format!("6 frames written to {file} ({codec}, web, 160x90, 30 fps, 0.2 s)\n")
+    // The platform's own codec by default: H.264 where this machine
+    // encodes it (the system's encoder, or the library `nakkash codecs
+    // fetch` keeps), else AV1.
+    let out_str = stdout(&run);
+    assert!(
+        out_str.starts_with(&format!("6 frames written to {file} (")) && out_str.ends_with("web, 160x90, 30 fps, 0.2 s)\n"),
+        "unexpected output: {out_str}"
     );
     let bytes = fs::read(&out).expect("read the video");
     // The file type, then the index ahead of the samples.
