@@ -120,6 +120,13 @@ Estado verificado:
   sonido da error y sugiere `.mov` o `.wav`.
 - `mix.rs`: suma de capas sin limitador, sin medición de loudness, sin ducking.
 
+Avance (2026-12-20): ya están hechos el AAC-LC en Rust puro (D228), el
+loudness EBU R128 con limitador (`--lufs`, `--true-peak`, D229), el ducking
+nativo (`--duck voice`, D230) y el informe de audio en `check` (D231).
+Pendiente: llevar `--lufs -14 --true-peak -1 --duck voice` y la mezcla nativa
+al workflow de ReelVidra, y sustituir `mix_master.py` y ffmpeg por capas de
+audio y síntesis nativa (P1).
+
 Cambios:
 1. **AAC-LC en Rust puro** (`rusty_aac` v2.3.x, o `syom`/`oxideav-aac` como
    alternativas) dentro de `nakkash-encode`. Sin FFI, sin ffmpeg, sin depender
