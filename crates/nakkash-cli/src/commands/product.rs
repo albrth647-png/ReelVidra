@@ -84,5 +84,3 @@ fn beats(job: &PathBuf) -> Result<ExitCode> {
     }
     Ok(ExitCode::SUCCESS)
 }
-RUST
-echo done
