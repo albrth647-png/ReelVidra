@@ -256,6 +256,7 @@ QC por frames (negros, congelados, hook, cambios de escena) añadido a
 `nakkash sheet` y `nakkash preview` añadidos.
 Workflow `release-nakkash.yml` añadido (binario precompilado).
 Golden frames: carpeta y doc (3.9).
+`render --qc` añadido.
 
 Cambios:
 1. `check --json` (salida máquina-legible con `errors[]` y `warnings[]`) y
