@@ -256,15 +256,9 @@ enum Command {
         /// The SRT file to write.
         #[arg(long, value_name = "FILE")]
         out_srt: Option<PathBuf>,
-        /// Provider: `edge` (default) or `local` (Supertonic 3).
+        /// Provider: `edge` (default).
         #[arg(long, value_name = "NAME", default_value = "edge")]
         provider: String,
-        /// Folder holding the Supertonic model (`onnx/` + `voice_styles/`).
-        #[arg(long, value_name = "DIR")]
-        model_dir: Option<PathBuf>,
-        /// Voice style for the local provider (M1-M5, F1-F5).
-        #[arg(long, value_name = "NAME", default_value = "M1")]
-        voice_style: String,
         /// Folder for the hash cache.
         #[arg(long, value_name = "DIR")]
         cache_dir: Option<PathBuf>,
@@ -958,8 +952,6 @@ fn main() -> ExitCode {
             out_json,
             out_srt,
             provider,
-            model_dir,
-            voice_style,
             cache_dir,
             max_seconds,
         } => commands::voice::run(&commands::voice::Args {
@@ -973,8 +965,6 @@ fn main() -> ExitCode {
             out_json,
             out_srt,
             provider,
-            model_dir,
-            voice_style,
             cache_dir,
             max_seconds,
         }),

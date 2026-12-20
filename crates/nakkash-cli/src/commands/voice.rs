@@ -37,12 +37,8 @@ pub struct Args {
     pub out_json: Option<PathBuf>,
     /// The SRT file to write.
     pub out_srt: Option<PathBuf>,
-    /// Provider: `edge` (default) or `local` (Supertonic 3, needs `--features voice-local`).
+    /// Provider: `edge` (default).
     pub provider: String,
-    /// Folder holding the Supertonic model (`onnx/` + `voice_styles/`).
-    pub model_dir: Option<PathBuf>,
-    /// Voice style for the local provider (M1-M5, F1-F5).
-    pub voice_style: String,
     /// Folder for the hash cache; reused across runs.
     pub cache_dir: Option<PathBuf>,
     /// Refuse a voice longer than this many seconds (fail-closed).
@@ -89,19 +85,6 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     } else {
         let (wav, json) = match args.provider.as_str() {
             "edge" => run_edge_tts(args, &text)?,
-            "local" => {
-                #[cfg(feature = "voice-local")]
-                {
-                    run_local(args, &text)?
-                }
-                #[cfg(not(feature = "voice-local"))]
-                {
-                    return Err(Diagnostic::new(
-                        Kind::Invalid,
-                        "the local provider is not compiled; rebuild with --features voice-local",
-                    ));
-                }
-            }
             other => {
                 return Err(Diagnostic::new(
                     Kind::Invalid,
@@ -342,81 +325,3 @@ fn seconds_to_srt(t: f64) -> String {
     format!("{:02}:{:02}:{:02},{:03}", h, m, s, ms)
 }
 
-#[cfg(feature = "voice-local")]
-fn run_local(args: &Args, text: &str) -> Result<(Vec<u8>, String)> {
-    use supertonic3_tts::TtsEngine;
-
-    let base = args
-        .model_dir
-        .clone()
-        .unwrap_or_else(|| PathBuf::from("./supertonic3-model"));
-    let onnx = base.join("onnx");
-    if !onnx.exists() {
-        return Err(Diagnostic::new(
-            Kind::Invalid,
-            format!(
-                "model not found at {}; download Supertonic 3 into that folder",
-                onnx.display()
-            ),
-        ));
-    }
-
-    let speed = parse_rate_local(&args.rate);
-    let lang = if args.lang.is_empty() {
-        "es".to_owned()
-    } else {
-        args.lang.clone()
-    };
-
-    let rt = tokio::runtime::Runtime::new()
-        .map_err(|e| Diagnostic::new(Kind::Io, format!("tokio runtime: {e}")))?;
-    let (samples, sample_rate) = rt.block_on(async {
-        let engine = TtsEngine::new(onnx.clone(), base.clone(), false)
-            .await
-            .map_err(|e| Diagnostic::new(Kind::Invalid, format!("load model: {e}")))?;
-        let sr = engine.sample_rate();
-        let samples = engine
-            .synthesize_with_options(text, Some(&args.voice_style), speed, 1.0, Some(&lang), None)
-            .await
-            .map_err(|e| Diagnostic::new(Kind::Invalid, format!("synthesize: {e}")))?;
-        Ok::<_, Diagnostic>((samples, sr))
-    })?;
-
-    if samples.is_empty() {
-        return Err(Diagnostic::new(Kind::Invalid, "supertonic produced no audio"));
-    }
-
-    let tmp = std::env::temp_dir().join(format!("nakkash-voice-local-{}.wav", std::process::id()));
-    rt.block_on(async {
-        let engine = TtsEngine::new(onnx, base, false)
-            .await
-            .map_err(|e| Diagnostic::new(Kind::Invalid, format!("load model: {e}")))?;
-        engine
-            .save_wav(&tmp, &samples)
-            .await
-            .map_err(|e| Diagnostic::new(Kind::Io, format!("save wav: {e}")))?;
-        Ok::<_, Diagnostic>(())
-    })?;
-
-    let wav_bytes = std::fs::read(&tmp).map_err(|e| Diagnostic::io("read", &tmp, &e))?;
-    let _ = std::fs::remove_file(&tmp);
-
-    let duration = samples.len() as f64 / sample_rate as f64;
-    let cues = vec![serde_json::json!({
-        "start": 0.0,
-        "end": (duration * 1000.0).round() / 1000.0,
-        "text": text.trim()
-    })];
-    let json = serde_json::to_string_pretty(&serde_json::json!({ "cues": cues }))
-        .map_err(|e| Diagnostic::new(Kind::Invalid, format!("json: {e}")))?;
-
-    let _ = sample_rate;
-    Ok((wav_bytes, json))
-}
-
-#[cfg(feature = "voice-local")]
-fn parse_rate_local(rate: &str) -> f32 {
-    let r = rate.trim().trim_end_matches('%');
-    let n: f32 = r.parse().unwrap_or(0.0);
-    1.0 + n / 100.0
-}
