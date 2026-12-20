@@ -111,7 +111,7 @@ fn write_response(
         body.len()
     )?;
     stream.write_all(body)?;
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
 fn parse_dur(s: &str, fps: f64) -> f64 {
