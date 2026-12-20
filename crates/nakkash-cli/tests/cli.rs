@@ -1541,3 +1541,10 @@ fn captions_missing_input_exits_nonzero() {
     let out = nakkash(&["captions", "/definitely/not/here.srt", "--out", "/tmp/captions.json"]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
+
+#[test]
+fn check_json_produces_valid_json() {
+    let out = nakkash(&["check", LAUNCH, "--json"]);
+    let text = stdout(&out);
+    let _: serde_json::Value = serde_json::from_str(&text).expect("valid json");
+}
