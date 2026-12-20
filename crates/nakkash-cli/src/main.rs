@@ -266,6 +266,18 @@ enum Command {
         #[arg(long, value_name = "S")]
         max_seconds: Option<f64>,
     },
+    /// Quality-check a finished video file (container, codec, dims, fps,
+    /// duration, audio, loudness, faststart).
+    Qc {
+        /// Path to the video file.
+        video: PathBuf,
+        /// The scene file, for expected dimensions/duration/fps.
+        #[arg(long, value_name = "FILE")]
+        scene: Option<PathBuf>,
+        /// Print the report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Run an agent on every brief of a set and record what each run cost
     /// and what `check` finds in the scene it wrote; scores nothing.
     Bench {
@@ -803,6 +815,7 @@ impl Command {
             | Command::Reduce { scene, .. } => scene,
             Command::Migrate { instance, .. } => instance,
             Command::Voice { out_wav, .. } => out_wav,
+            Command::Qc { video, .. } => video,
             Command::Frames { sample, .. } => sample,
             Command::Brief { scene, .. } => scene,
             Command::Import { project, .. } | Command::Inspect { project, .. } => project,
@@ -954,6 +967,11 @@ fn main() -> ExitCode {
             provider,
             cache_dir,
             max_seconds,
+        }),
+        Command::Qc { video, scene, json } => commands::qc::run(&commands::qc::Args {
+            video,
+            scene,
+            json,
         }),
         Command::Bench {
             briefs,
