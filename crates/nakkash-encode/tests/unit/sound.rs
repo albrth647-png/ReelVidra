@@ -74,9 +74,8 @@ fn aac_takes_only_its_own_rates() {
     assert_eq!(frequency_index(47_000), None);
 }
 
-#[cfg(target_os = "macos")]
 #[test]
-fn an_mp4_file_takes_aac_from_the_system() {
+fn an_mp4_file_takes_aac_from_the_rust_encoder() {
     let track = Soundtrack {
         rate: 48_000,
         channels: vec![vec![0.1; 48_000], vec![-0.1; 48_000]],
@@ -85,12 +84,39 @@ fn an_mp4_file_takes_aac_from_the_system() {
         packets,
         leading,
         frames,
+        channels,
         bitrate,
-        ..
+        rate,
     } = encode_sound(&track, Container::Mp4).unwrap()
     else {
         panic!("AAC");
     };
-    assert_eq!((frames, bitrate), (48_000, 192_000));
+    assert_eq!(
+        (frames, bitrate, channels, rate),
+        (48_000, 192_000, 2, 48_000)
+    );
+    assert!(leading > 0);
     assert!(packets.len() as u64 * u64::from(AAC_FRAMES) >= frames + u64::from(leading));
+    assert!(packets.iter().all(|p| !p.is_empty()));
+}
+
+#[test]
+fn mono_aac_halves_the_bitrate_and_an_unknown_rate_is_refused() {
+    let mono = Soundtrack {
+        rate: 48_000,
+        channels: vec![vec![0.0; 4_800]],
+    };
+    let EncodedSound::Aac {
+        bitrate, channels, ..
+    } = encode_sound(&mono, Container::Mp4).unwrap()
+    else {
+        panic!("AAC");
+    };
+    assert_eq!((bitrate, channels), (96_000, 1));
+    let odd = Soundtrack {
+        rate: 47_000,
+        channels: vec![vec![0.0; 10], vec![0.0; 10]],
+    };
+    let refused = encode_sound(&odd, Container::Mp4).unwrap_err();
+    assert!(refused.to_string().contains("47000 Hz"), "{refused}");
 }

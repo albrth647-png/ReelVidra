@@ -1,0 +1,1 @@
+- Sound in an MP4 file is AAC-LC on every platform, encoded in pure Rust at 192 kbit/s stereo (96 kbit/s mono); a scene with sound no longer needs a system AAC encoder or `.mov` on Linux (D228).

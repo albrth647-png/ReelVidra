@@ -17,6 +17,9 @@ nakkash-machine = { path = "../nakkash-machine" }
 rav1e = { version = "0.8", default-features = false, features = ["threading"] }
 # MP4 boxes; the layout and streaming are ours (D46).
 mp4-atom = "0.17"
+# AAC-LC in pure Rust under Apache-2.0, scalar build: MP4 sound on every
+# platform with the same bytes on each machine (D228).
+rusty_aac = { version = "2.3.1", default-features = false }
 strum.workspace = true
 # The codec store the H.264 library is kept in (D184).
 nakkash-baked = { path = "../nakkash-baked" }

@@ -1,16 +1,15 @@
 //! The sound of a video ([D56]): the mix, encoded for its container. An MP4
-//! file takes AAC-LC from the system's encoder, where it has one ([D13]); a
-//! QuickTime file takes 16-bit PCM, dithered down from the mix's floats.
+//! file takes AAC-LC from the pure Rust encoder ([D228]); a QuickTime file
+//! takes 16-bit PCM, dithered down from the mix's floats.
 //!
-//! [D13]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D013-codec-licence-policy.md
 //! [D56]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D056-audio-layers-mixed-at-48-khz-and-read-by-effects.md
+//! [D228]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D228-aac-is-encoded-in-rust-on-every-platform.md
 
 use nakkash_format::{Diagnostic, Kind, Result};
 
 use crate::video::Container;
 
 /// AAC's bit rate for a stereo track: transparent for music.
-#[cfg(target_os = "macos")]
 const AAC_BITRATE: u32 = 192_000;
 /// Frames in each AAC packet.
 pub const AAC_FRAMES: u32 = 1024;
@@ -100,8 +99,7 @@ impl EncodedSound {
 ///
 /// # Errors
 /// A diagnostic for a track that is not mono or stereo, has channels of
-/// different lengths or a rate AAC does not take, or for an MP4 file where
-/// the system has no AAC encoder.
+/// different lengths, a rate AAC does not take, or the encoder's own.
 pub fn encode_sound(track: &Soundtrack, container: Container) -> Result<EncodedSound> {
     let channels = match track.channels.len() {
         n @ (1 | 2) => n as u16,
@@ -133,7 +131,7 @@ pub fn encode_sound(track: &Soundtrack, container: Container) -> Result<EncodedS
     }
 }
 
-#[cfg(target_os = "macos")]
+/// `track` as AAC-LC, from the pure Rust encoder ([D228]).
 fn aac(track: &Soundtrack, channels: u16) -> Result<EncodedSound> {
     if frequency_index(track.rate).is_none() {
         return Err(Diagnostic::new(
@@ -143,30 +141,36 @@ fn aac(track: &Soundtrack, channels: u16) -> Result<EncodedSound> {
         .expected("a rate AAC takes, such as 48000 Hz"));
     }
     let bitrate = AAC_BITRATE / 2 * u32::from(channels);
-    let encoded = nakkash_videotoolbox::encode_aac(
-        &track.interleaved(),
-        f64::from(track.rate),
-        u32::from(channels),
-        bitrate,
-    )
-    .map_err(|e| Diagnostic::new(Kind::Invalid, format!("the system's AAC encoder: {e}")))?;
+    let config = rusty_aac::encode::AacEncoderConfig {
+        bitrate_bps: bitrate,
+        ..Default::default()
+    };
+    let mut encoder = rusty_aac::encode::AacEncoder::new(config);
+    encoder
+        .push_pcm(&track.interleaved(), channels, track.rate)
+        .map_err(|e| Diagnostic::new(Kind::Invalid, format!("the AAC encoder: {e}")))?;
+    encoder.finish();
+    let mut packets = Vec::new();
+    loop {
+        match encoder.next_packet() {
+            Ok(packet) => packets.push(packet.data),
+            Err(rusty_aac::Error::Eof) => break,
+            Err(e) => {
+                return Err(Diagnostic::new(
+                    Kind::Invalid,
+                    format!("the AAC encoder: {e}"),
+                ));
+            }
+        }
+    }
     Ok(EncodedSound::Aac {
-        packets: encoded.packets,
-        leading: encoded.leading,
+        packets,
+        leading: encoder.priming_samples(),
         frames: track.frames(),
         rate: track.rate,
         channels,
         bitrate,
     })
-}
-
-#[cfg(not(target_os = "macos"))]
-fn aac(_track: &Soundtrack, _channels: u16) -> Result<EncodedSound> {
-    Err(Diagnostic::new(
-        Kind::Invalid,
-        "sound in an MP4 file: this system has no AAC encoder nakkash can use",
-    )
-    .expected("a `.mov` file, which keeps the sound as PCM, or a `.wav` file for the sound alone"))
 }
 
 /// The index of `rate` in MPEG-4 audio's table of sampling frequencies.

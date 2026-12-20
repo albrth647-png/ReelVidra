@@ -735,7 +735,6 @@ fn ticking(name: &str) -> (PathBuf, PathBuf) {
     (dir, scene)
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn a_video_of_a_scene_with_sound_holds_the_mix() {
     let (dir, scene) = ticking("render-sound");
@@ -750,21 +749,6 @@ fn a_video_of_a_scene_with_sound_holds_the_mix() {
             stdout(&run)
         );
     }
-}
-
-#[cfg(not(target_os = "macos"))]
-#[test]
-fn an_mp4_of_a_scene_with_sound_needs_an_aac_encoder() {
-    let (dir, scene) = ticking("render-no-aac");
-    let out = dir.join("tick.mp4");
-    let run = nakkash(&[
-        "render",
-        scene.to_str().expect("utf-8 path"),
-        "--out",
-        out.to_str().unwrap(),
-    ]);
-    assert_ne!(run.status.code(), Some(0));
-    assert!(stderr(&run).contains("no AAC encoder"), "{}", stderr(&run));
 }
 
 #[test]

@@ -39,11 +39,11 @@ cargo run -q -p nakkash-cli -- check examples/launch.json
 | Platform | Codecs today |
 |---|---|
 | macOS | H.264 (the default), HEVC and ProRes 4444 with alpha from the system's encoder; AV1 compiled in |
-| Linux | AV1, compiled in (the default) |
+| Linux | AV1, compiled in; H.264 from Cisco's OpenH264 library after `nakkash codecs fetch` ([D184](../design/decisions/D184-h-264-on-linux-from-a-fetched-library.md)) |
 
-Windows is not built or tested yet. H.264 on Linux is planned. PNG frames work on both: give `--out` a folder instead of a file name.
+Windows is not built or tested yet. PNG frames work on both: give `--out` a folder instead of a file name.
 
-Sound in an MP4 file needs the system's AAC encoder, which nakkash uses on macOS today. Elsewhere a scene with sound is refused in MP4, and `.mov` or `.wav` is offered instead.
+Sound in an MP4 file is AAC-LC at 192 kbit/s (96 kbit/s mono), encoded in pure Rust on every platform ([D228](../design/decisions/D228-aac-is-encoded-in-rust-on-every-platform.md)). A `.mov` file keeps the sound as 16-bit PCM, and `--out mix.wav` writes the sound alone.
 
 ## Optional: learned models
 

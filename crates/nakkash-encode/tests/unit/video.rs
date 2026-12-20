@@ -331,7 +331,6 @@ fn a_quicktime_file_holds_its_sound_as_pcm_after_the_frames() {
     assert_eq!(bytes.len() - start, 48_000 * 4);
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn an_mp4_file_holds_aac_with_its_priming_edited_out() {
     let (moov, bytes) = with_sound(&scratch("aac").join("tone.mp4"), Codec::H264);
@@ -354,21 +353,6 @@ fn an_mp4_file_holds_aac_with_its_priming_edited_out() {
     };
     let start = stbl.stco.as_ref().unwrap().entries[0] as usize;
     assert_eq!(bytes.len() - start, sizes.iter().sum::<u32>() as usize);
-}
-
-#[cfg(not(target_os = "macos"))]
-#[test]
-fn an_mp4_file_without_an_aac_encoder_refuses_sound() {
-    let path = scratch("no-aac").join("tone.mp4");
-    let mut writer = VideoWriter::create(
-        &path,
-        SPEC,
-        settings(Codec::Av1, VideoQuality::Web),
-        &CodecLibraries::none(),
-    )
-    .unwrap();
-    let refused = writer.set_sound(&tone()).unwrap_err();
-    assert!(refused.to_string().contains(".mov"), "{refused}");
 }
 
 /// A small video, so software encoders finish quickly.

@@ -1,0 +1,33 @@
+name: Audio CI (targeted)
+
+# Fast feedback while the audio changes are in progress: format, clippy and
+# tests with a coverage floor for the touched crates only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup toolchain install
+      - run: rustup component add llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: audio-ci
+      - uses: taiki-e/install-action@cargo-nextest
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --locked -p nakkash-audio -p nakkash-encode -p nakkash-engine --all-targets -- -D warnings
+      - name: Tests and coverage (80% lines)
+        run: cargo llvm-cov nextest --locked -p nakkash-audio -p nakkash-encode --fail-under-lines 80
+      - name: CLI tests
+        run: cargo nextest run --locked -p nakkash-cli
