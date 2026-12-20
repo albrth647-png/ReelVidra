@@ -6,6 +6,8 @@ extend-exclude = [
   "*.snap",
   "vendor/",
   "examples/instance/promo-de.json",
+  "reelvidra_q20i/",
+  ".github/workflows/render-reelvidra-video.yml",
 ]
 
 [default.extend-words]
