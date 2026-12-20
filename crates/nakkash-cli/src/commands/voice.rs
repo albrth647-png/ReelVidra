@@ -172,9 +172,9 @@ fn run_edge_tts(args: &Args, text: &str) -> Result<(Vec<u8>, String)> {
     let tmp = std::env::temp_dir().join(format!("nakkash-voice-{}.txt", std::process::id()));
     fs::write(&tmp, text).map_err(|e| Diagnostic::io("write", &tmp, &e))?;
 
-    let json_tmp = std::env::temp_dir().join(format!("nakkash-voice-{}.json", std::process::id()));
     let srt_tmp = std::env::temp_dir().join(format!("nakkash-voice-{}.srt", std::process::id()));
     let wav_tmp = std::env::temp_dir().join(format!("nakkash-voice-{}.wav", std::process::id()));
+    let meta_tmp = std::env::temp_dir().join(format!("nakkash-voice-{}.jsonl", std::process::id()));
 
     let status = Command::new("edge-tts")
         .arg("--text-file")
@@ -185,10 +185,14 @@ fn run_edge_tts(args: &Args, text: &str) -> Result<(Vec<u8>, String)> {
         .arg(&args.rate)
         .arg("--pitch")
         .arg(&args.pitch)
+        .arg("--boundary")
+        .arg("WordBoundary")
         .arg("--write-media")
         .arg(&wav_tmp)
         .arg("--write-subtitles")
         .arg(&srt_tmp)
+        .arg("--write-metadata")
+        .arg(&meta_tmp)
         .status();
 
     let _ = fs::remove_file(&tmp);
@@ -211,11 +215,17 @@ fn run_edge_tts(args: &Args, text: &str) -> Result<(Vec<u8>, String)> {
 
     let wav = fs::read(&wav_tmp).map_err(|e| Diagnostic::io("read", &wav_tmp, &e))?;
     let srt = fs::read_to_string(&srt_tmp).unwrap_or_default();
+    let meta = fs::read_to_string(&meta_tmp).unwrap_or_default();
     let _ = fs::remove_file(&wav_tmp);
     let _ = fs::remove_file(&srt_tmp);
+    let _ = fs::remove_file(&meta_tmp);
 
-    // Build a cues JSON from the SRT timings.
-    let cues = srt_to_cues(&srt);
+    // Prefer word-level timings from metadata; fall back to SRT cues.
+    let cues = if !meta.trim().is_empty() {
+        metadata_to_cues(&meta)
+    } else {
+        srt_to_cues(&srt)
+    };
     let json = serde_json::to_string_pretty(&serde_json::json!({ "cues": cues }))
         .map_err(|e| Diagnostic::new(Kind::Invalid, format!("cannot write JSON: {e}")))?;
     let _ = fs::remove_file(&json_tmp);
@@ -261,6 +271,40 @@ fn srt_to_cues(srt: &str) -> Vec<serde_json::Value> {
             "start": (start * 1000.0).round() / 1000.0,
             "end": (end * 1000.0).round() / 1000.0,
             "text": text.trim()
+        }));
+    }
+    cues
+}
+
+fn metadata_to_cues(meta: &str) -> Vec<serde_json::Value> {
+    let mut cues = Vec::new();
+    for line in meta.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        let ty = v.get("type").and_then(|x| x.as_str()).unwrap_or("");
+        if ty != "WordBoundary" {
+            continue;
+        }
+        let offset = v.get("offset").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        let duration = v.get("duration").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        let text = v.get("text").and_then(|x| x.as_str()).unwrap_or("").trim();
+        if text.is_empty() {
+            continue;
+        }
+        let start = offset / 10_000_000.0;
+        let end = (offset + duration) / 10_000_000.0;
+        if end <= start {
+            continue;
+        }
+        cues.push(serde_json::json!({
+            "start": (start * 1000.0).round() / 1000.0,
+            "end": (end * 1000.0).round() / 1000.0,
+            "text": text
         }));
     }
     cues
