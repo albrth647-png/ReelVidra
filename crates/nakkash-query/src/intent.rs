@@ -17,7 +17,13 @@ pub fn rule_of(code: Code) -> Option<CheckRule> {
         Code::Easing => Some(CheckRule::Easing),
         Code::Contrast => Some(CheckRule::Contrast),
         Code::Overlap => Some(CheckRule::Overlap),
-        Code::Crowd | Code::Flash | Code::Pin => None,
+        Code::Crowd
+        | Code::Flash
+        | Code::Pin
+        | Code::AudioMissing
+        | Code::AudioOverrun
+        | Code::AudioSilence
+        | Code::AudioClip => None,
     }
 }
 
