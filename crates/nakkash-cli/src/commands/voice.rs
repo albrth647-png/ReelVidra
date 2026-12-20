@@ -177,7 +177,7 @@ fn run_edge_tts(args: &Args, text: &str) -> Result<(Vec<u8>, String)> {
     let meta_tmp = std::env::temp_dir().join(format!("nakkash-voice-{}.jsonl", std::process::id()));
 
     let status = Command::new("edge-tts")
-        .arg("--text-file")
+        .arg("--file")
         .arg(&tmp)
         .arg("--voice")
         .arg(&args.voice)

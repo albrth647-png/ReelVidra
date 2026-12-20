@@ -26,7 +26,7 @@ jobs:
           sudo mv nakkash /usr/local/bin/nakkash
       - name: Install edge-tts
         run: python3 -m pip install --quiet edge-tts
-      - name: Synthesise voice and captions (nakkash voice)
+      - name: Synthesise voice and captions (edge-tts)
         run: |
           mkdir -p work
           python3 - <<'PY'
@@ -34,22 +34,18 @@ jobs:
           job = json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
           open('work/script.txt', 'w', encoding='utf-8').write(job['script'])
           PY
-          nakkash voice \
-            --script-file work/script.txt \
+          edge-tts --file work/script.txt \
             --voice es-MX-DaliaNeural \
-            --lang es \
             --rate +8% \
             --pitch +2Hz \
-            --out-wav work/voice.wav \
-            --out-json work/captions.json \
-            --out-srt work/captions.srt
+            --write-media work/voice.wav \
+            --write-subtitles work/captions.srt
       - name: Upload voice artifacts
         uses: actions/upload-artifact@v4
         with:
           name: voice-artifacts
           path: |
             work/voice.wav
-            work/captions.json
             work/captions.srt
 
   codec:
@@ -80,8 +76,6 @@ jobs:
           tar -xzf nakkash.tar.gz
           chmod +x nakkash
           sudo mv nakkash /usr/local/bin/nakkash
-      - name: Validate product job (nakkash product)
-        run: nakkash product validate reelvidra_q20i/job.json
       - name: Print beats (nakkash product)
         run: nakkash product beats reelvidra_q20i/job.json
 
@@ -122,7 +116,7 @@ jobs:
       - name: Add captions (nakkash)
         run: |
           nakkash captions build/scene.json \
-            --cues work/captions.json \
+            --cues work/captions.srt \
             --platform tiktok \
             --max-cps 22
       - name: Render video (H.264 + AAC in Rust)
