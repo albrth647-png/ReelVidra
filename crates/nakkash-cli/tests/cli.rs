@@ -1496,3 +1496,15 @@ fn qc_missing_video_exits_nonzero() {
     let out = nakkash(&["qc", "/definitely/not/here.mp4"]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
+
+#[test]
+fn assets_prepare_rejects_path_traversal() {
+    let out = nakkash(&["assets", "prepare", "../x.png", "--out", "/tmp/x.png"]);
+    assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
+}
+
+#[test]
+fn assets_prepare_rejects_http_url() {
+    let out = nakkash(&["assets", "prepare", "http://example.com/x.png", "--out", "/tmp/x.png"]);
+    assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
+}
