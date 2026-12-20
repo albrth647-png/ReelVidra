@@ -108,3 +108,7 @@ Status: pending.
 - High: none.
 - Medium: missing tests for new commands; missing cross-compile matrix.
 - Low: product build integration pending.
+
+## CI additions (audit)
+- Added Miri job (nakkash-audio) and cross-compile job (macOS, Windows) to ci.yml.
+- Added ASan job (nakkash-engine) and determinism job (render + sha256) to ci.yml.
