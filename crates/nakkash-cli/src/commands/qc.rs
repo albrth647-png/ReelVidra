@@ -179,6 +179,9 @@ pub fn run(args: &Args) -> Result<ExitCode> {
         issues.push("faststart missing (moov after mdat)".to_owned());
     }
 
+    // Frame-level checks via ffmpeg filters.
+    issues.extend(frame_checks(&args.video));
+
     let passed = issues.is_empty();
     if args.json {
         let j = serde_json::json!({
@@ -275,4 +278,109 @@ fn faststart(path: &Path) -> bool {
 
 fn find_atom(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+fn frame_checks(video: &Path) -> Vec<String> {
+    let mut issues = Vec::new();
+
+    // Black frames.
+    let out = Command::new("ffmpeg")
+        .arg("-v")
+        .arg("info")
+        .arg("-i")
+        .arg(video)
+        .arg("-vf")
+        .arg("blackdetect=d=0.5:pix_th=0.10")
+        .arg("-an")
+        .arg("-f")
+        .arg("null")
+        .arg("-")
+        .output();
+    if let Ok(o) = out {
+        let text = String::from_utf8_lossy(&o.stderr);
+        for line in text.lines() {
+            if line.contains("black_start") {
+                // black_start:0 black_end:1 black_duration:1
+                if let Some(dur) = parse_field(line, "black_duration") {
+                    if dur >= 0.5 {
+                        issues.push(format!("black frame run of {dur:.2}s"));
+                    }
+                }
+            }
+        }
+    }
+
+    // Frozen frames.
+    let out = Command::new("ffmpeg")
+        .arg("-v")
+        .arg("info")
+        .arg("-i")
+        .arg(video)
+        .arg("-vf")
+        .arg("freezedetect=n=0.003:d=1.2")
+        .arg("-an")
+        .arg("-f")
+        .arg("null")
+        .arg("-")
+        .output();
+    if let Ok(o) = out {
+        let text = String::from_utf8_lossy(&o.stderr);
+        for line in text.lines() {
+            if line.contains("freeze_start") {
+                if let Some(dur) = parse_field(line, "freeze_duration") {
+                    if dur >= 1.2 {
+                        issues.push(format!("frozen frame run of {dur:.2}s"));
+                    }
+                }
+            }
+        }
+    }
+
+    // Scene changes.
+    let out = Command::new("ffmpeg")
+        .arg("-v")
+        .arg("info")
+        .arg("-i")
+        .arg(video)
+        .arg("-vf")
+        .arg("select=gt(scene\\,0.3),showinfo")
+        .arg("-f")
+        .arg("null")
+        .arg("-")
+        .output();
+    let mut scene_times: Vec<f64> = Vec::new();
+    if let Ok(o) = out {
+        let text = String::from_utf8_lossy(&o.stderr);
+        for line in text.lines() {
+            if let Some(t) = parse_pts_time(line) {
+                scene_times.push(t);
+            }
+        }
+    }
+    if scene_times.len() < 2 {
+        issues.push(format!("insufficient scene changes: {}", scene_times.len()));
+    }
+    // Hook: motion in first 2s.
+    if !scene_times.iter().any(|&t| t <= 2.0) {
+        issues.push("no motion in first 2s (hook)".to_owned());
+    }
+
+    issues
+}
+
+fn parse_field(line: &str, field: &str) -> Option<f64> {
+    // field:value possibly followed by space
+    let key = format!("{field}:");
+    let idx = line.find(&key)?;
+    let rest = &line[idx + key.len()..];
+    let end = rest.find(|c: char| c.is_whitespace()).unwrap_or(rest.len());
+    rest[..end].trim().parse().ok()
+}
+
+fn parse_pts_time(line: &str) -> Option<f64> {
+    let key = "pts_time:";
+    let idx = line.find(key)?;
+    let rest = &line[idx + key.len()..];
+    let end = rest.find(|c: char| c.is_whitespace()).unwrap_or(rest.len());
+    rest[..end].trim().parse().ok()
 }
