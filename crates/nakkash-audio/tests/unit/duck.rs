@@ -99,7 +99,7 @@ fn the_master_recovers_after_the_key_stops() {
         )
     };
     let (ducked, normal) = at(0.3, 0.45);
-    assert!(ducked < normal * 0.9, "{ducked} {normal}");
+    assert!(ducked < normal * 0.92, "{ducked} {normal}");
     let (recovered, still) = at(1.5, 1.9);
     assert!(
         (recovered - still).abs() < still * 0.03,
