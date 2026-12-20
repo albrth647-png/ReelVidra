@@ -112,6 +112,11 @@ jobs:
           import json
           p = 'build/scene.json'
           s = json.load(open(p))
+          # captions expects dur in seconds (e.g. "20s"); product writes frames ("600f").
+          dur = s.get('dur')
+          if isinstance(dur, str) and dur.endswith('f'):
+              fps = s.get('fps', 30)
+              s['dur'] = '{:.0f}s'.format(float(dur[:-1]) / float(fps))
           s.setdefault('layers', []).append({'id': 'voice', 'audio': '../work/voice.wav'})
           json.dump(s, open(p, 'w'), indent=2)
           PY

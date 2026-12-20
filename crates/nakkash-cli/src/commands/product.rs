@@ -107,7 +107,7 @@ fn build(job: &PathBuf, out: &PathBuf) -> Result<ExitCode> {
         "nakkash": 1,
         "size": "1080x1920",
         "fps": fps,
-        "dur": format!("{:.0}f", dur * fps),
+        "dur": format!("{:.0}s", dur),
         "bg": "#000000",
         "layers": [
             {"id": "title", "text": title, "font": "Inter 64 800", "fill": "#FFFFFF", "at": "center 400"}
