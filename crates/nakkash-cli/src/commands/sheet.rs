@@ -76,5 +76,3 @@ fn parse_dur(s: &str, fps: f64) -> f64 {
     }
     0.0
 }
-RUST
-echo done
