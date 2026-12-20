@@ -1,0 +1,155 @@
+name: CI
+
+# Pull requests and the merge queue run the Linux `check` (build, clippy,
+# every workspace test, doctests, docs) and the quick jobs (fmt, examples,
+# deny, hygiene). `development` takes changes only through the merge queue,
+# which runs these jobs again on the queued commits combined with the newest
+# `development`, so two changes that each pass alone but break together never
+# land. Coverage runs on each push to `development` and `main`, and `main`
+# moves to a `development` commit only after it passed.
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+# One run per branch at a time. A push waits for the run before it to finish
+# rather than cancelling it: with cancelling, merges that land closer together
+# than a run's hour left `development` with no finished run at all. GitHub
+# keeps only the newest waiting run, so a burst of merges costs one more run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Linux only, on pull requests, in the merge queue and on push.
+  check:
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # Since rustup 1.28 `rustup show` no longer installs anything; this
+      # installs the toolchain pinned in rust-toolchain.toml.
+      - name: Install toolchain
+        run: rustup toolchain install
+      # Pull requests and queued changes start from the last push's build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: check
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # The learned-model commands are behind the CLI's `ml` feature (D80),
+      # which the workspace build leaves off.
+      - run: cargo clippy --locked -p nakkash-cli --features ml --all-targets -- -D warnings
+      - uses: taiki-e/install-action@cargo-nextest
+      # The shipped examples run in the `examples` job, beside this one: run
+      # here too, they took a third of this job's test time.
+      - run: cargo nextest run --locked --workspace -E "$FILTER"
+        env:
+          FILTER: not (package(nakkash-cli) & binary(examples))
+      # nextest does not run doctests.
+      - run: cargo test --locked --workspace --doc
+      - name: Docs build without warnings
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  # Line coverage must stay at or above 85%. nakkash-gpu is left out of the
+  # report: its code runs only on a GPU, which this runner lacks, and its
+  # parity tests run against the CPU on a machine with one (D74).
+  # nakkash-onnx is left out too: its code runs only with the locked
+  # inference runtime and the models, and its gates run where they are
+  # (D81, D86).
+  coverage:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup toolchain install
+      - run: rustup component add llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      # Under nextest, as `check` runs them: each test is its own process,
+      # so no test sees tracing state another test's thread is changing.
+      - uses: taiki-e/install-action@cargo-nextest
+      - run: cargo llvm-cov nextest --workspace --locked --exclude-from-report nakkash-gpu --exclude-from-report nakkash-onnx --fail-under-lines 85
+
+  # Formatting on its own, so a pull request sees a format slip in seconds.
+  fmt:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup toolchain install
+      - run: cargo fmt --all -- --check
+
+  # Every shipped example passes `nakkash check`, its pixel gates included
+  # (D107), on pull requests too, so no change breaks an example unseen. The
+  # crates that draw a frame are optimised in debug builds (Cargo.toml).
+  # On Linux only this job runs them; `check` leaves them out there. The
+  # cache is shared by every run of this job, so a pull request starts from
+  # the build of the last push.
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: examples
+      - uses: taiki-e/install-action@cargo-nextest
+      - run: cargo nextest run --locked -p nakkash-cli --test examples
+
+  # Licences, advisories, bans and sources, as configured in deny.toml.
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  # Spelling, TOML formatting and unused dependencies.
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The changelog check reads a pull request's commits and where it
+          # left its base: the whole history, without old commits' files.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: crate-ci/typos@v1
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: taplo-cli,cargo-machete
+      - run: taplo fmt --check
+      # Our crates only: the owned rasteriser crate in vendor/ keeps its own manifest.
+      - run: cargo machete crates
+      - name: Install toolchain
+        run: rustup toolchain install
+      # One file per decision record, so two changes that add one touch no
+      # common line. Two written side by side can claim the same number; the
+      # merge queue runs this on them combined, so the second one is sent
+      # back to take the next free number. Every link to a decision must
+      # point at its file.
+      - name: Decision records
+        run: cargo xtask decisions check
+      # A pull request that touches crates/ adds a changelog fragment, unless
+      # a commit says `Changelog: none` or it has the `no-changelog` label.
+      # In the merge queue and on push only the fragments' form is checked.
+      - name: Changelog fragments
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          WAIVED: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') && '--waived' || '' }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            cargo xtask changelog check --base "$BASE" --head "$HEAD" $WAIVED
+          else
+            cargo xtask changelog check
+          fi

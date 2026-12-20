@@ -1,0 +1,6 @@
+/target
+# Snapshots insta wrote for review; accept or reject them, never commit them.
+*.snap.new
+*.pending-snap
+# What `nakkash batch` writes for the variants example.
+/examples/advanced/variants/out/

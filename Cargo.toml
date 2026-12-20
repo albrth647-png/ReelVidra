@@ -1,0 +1,180 @@
+[workspace]
+members = ["crates/*"]
+# Crates owned here as published, with changes of our own (see `[patch]`).
+exclude = ["vendor"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.92"
+repository = "https://github.com/lefinehq/nakkash"
+# No crate is published yet; every crate inherits this with `publish.workspace`.
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[workspace.dependencies]
+glam = { version = "0.34", default-features = false, features = ["std", "f64"] }
+serde = { version = "1", features = ["derive"] }
+# `float_roundtrip`: every crate reads a JSON number to the f64 it was
+# written from, so a fidelity record's unrounded errors read back bit for bit.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+serde_path_to_error = "0.1"
+# Scene text read with the byte range of every value, so that an edit
+# writes over only the values it changes (D107).
+jsonc-parser = { version = "0.34", default-features = false }
+# The alignment of a container's entries before and after an edit (D107).
+similar = { version = "2", default-features = false }
+indexmap = { version = "2", features = ["serde"] }
+winnow = "1"
+proptest = "1"
+insta = "1"
+clap = { version = "4", features = ["derive"] }
+tracing = "0.1"
+# Binary records of `.aep` projects (D30).
+binrw = "0.15"
+# `.mogrt` archives (D53): reading only, and only the deflate method.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# The pure Rust inflate behind it, the one the PNG decoder already uses.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = [
+  "ansi",
+  "env-filter",
+  "fmt",
+  "json",
+] }
+strum = { version = "0.28", features = ["derive"] }
+derive_more = { version = "2", features = [
+  "as_ref",
+  "constructor",
+  "deref",
+  "display",
+  "from",
+  "into",
+] }
+kurbo = { version = "0.13", features = ["serde"] }
+# A fast hash for maps keyed by addresses, where SipHash's resistance to
+# chosen keys buys nothing: a check report indexed against its baseline.
+rustc-hash = "2"
+# Boolean operations on bézier outlines, on kurbo's own paths (D65).
+linesweeper = { version = "0.5", default-features = false }
+# Paint and font vocabulary shared with the rasteriser (D37).
+peniko = { version = "0.6", default-features = false, features = ["std"] }
+# Work inside one frame, split over rows on the render's thread pool (D75).
+rayon = "1.12"
+rstest = { version = "0.28", default-features = false }
+pretty_assertions = "1"
+# Text layout and shaping (D33). No system fonts: fonts come from given files.
+parley = { version = "0.13", default-features = false, features = ["std"] }
+# Parley's style vocabulary: the tags of font variations.
+parlance = { version = "0.1", default-features = false, features = ["std"] }
+# Font tables: names, metrics and glyph ids.
+skrifa = "0.49"
+# The font bytes type the shaper and the rasteriser share (D37: vocabulary).
+linebender_resource_handle = "0.1"
+# Content hashes of font files (D39), model files (D82) and baked assets (D85).
+sha2 = "0.10"
+# 16-bit greyscale frames of baked mattes (D85).
+png = "0.18"
+# jsDelivr lists file hashes in base64.
+base64 = "0.23"
+# The font fetcher's HTTP client, with Mozilla's root certificates so a
+# fetch does not depend on the machine's trust store (D39).
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+# The JavaScript engine that bakes expressions at import (D38), its parser
+# and syntax tree for the operator rewrite. Never linked by what draws.
+boa_engine = { version = "0.22", default-features = false }
+boa_parser = "0.22"
+boa_ast = "0.22"
+boa_interner = "0.22"
+# Vector footage (D70): a PDF page's objects and its drawing operators,
+# interpreted into our own display list. Pure Rust, no embedded fonts or
+# character maps: text in a font the file does not embed is reported.
+hayro-syntax = "0.9"
+hayro-interpret = { version = "0.9", default-features = false }
+# Maths that gives the same bits on every platform, for baked keys.
+libm = "0.2"
+# The CPU rasteriser (D2, D34); here only to check that font data types agree.
+vello_cpu = "0.4"
+# Our pixels in a fidelity record, losslessly compressed: pure Rust, with
+# its safe encoder and decoder (the defaults).
+lz4_flex = "0.11"
+
+# Debug builds keep line tables only: backtraces and panics still name the
+# file and line, and a test build's target directory is about a quarter
+# smaller and builds about 14 % faster than with full variable info.
+[profile.dev]
+debug = "line-tables-only"
+
+# Tests draw and encode real frames: the rasteriser, the shaper, the picture
+# codecs and the AV1 encoder are compiled optimised even in debug builds, so a
+# 1080x1920 golden frame takes milliseconds rather than minutes. Our own crates
+# stay unoptimised for debugging, but for the few that hold the pixel loops,
+# named at the end of this list.
+[profile.dev.package.vello_cpu]
+opt-level = 3
+[profile.dev.package.vello_common]
+opt-level = 3
+[profile.dev.package.fearless_simd]
+opt-level = 3
+[profile.dev.package.harfrust]
+opt-level = 3
+[profile.dev.package.skrifa]
+opt-level = 3
+[profile.dev.package.read-fonts]
+opt-level = 3
+[profile.dev.package.parley]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.boa_engine]
+opt-level = 3
+[profile.dev.package.boa_parser]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.hayro-syntax]
+opt-level = 3
+[profile.dev.package.hayro-interpret]
+opt-level = 3
+[profile.dev.package.rav1e]
+opt-level = 3
+# Boolean operations on paths (`merge`), which a shape layer runs every
+# frame: the sweep, its root finder and the geometry under them.
+[profile.dev.package.linesweeper]
+opt-level = 3
+[profile.dev.package.polycool]
+opt-level = 3
+[profile.dev.package.kurbo]
+opt-level = 3
+# The AV1 encoder is generic over its pixel type, so most of it is compiled
+# where `nakkash-encode` names `u8`: that crate, a thin layer, is optimised too.
+[profile.dev.package.nakkash-encode]
+opt-level = 3
+# The pixel loops of a frame: compositing, effects and fills, the scene's
+# evaluation and the checks' gates. `nakkash check` draws every frame of a
+# film for its gates, and the examples test runs it on every shipped example
+# in every profile (D107). Optimised, a debug check of `screen-pin.json` takes
+# 14 s instead of 299 s (5.9 s in a release build), and a rebuild after an
+# edit to `nakkash-raster` 4.6 s instead of 3.6 s. They still check overflow
+# and debug assertions.
+[profile.dev.package.nakkash-raster]
+opt-level = 3
+[profile.dev.package.nakkash-fill]
+opt-level = 3
+[profile.dev.package.nakkash-scene]
+opt-level = 3
+[profile.dev.package.nakkash-engine]
+opt-level = 3
+
+# The rasteriser as published (0.4.0, verbatim but for what D90 changes):
+# its highp `pack` converts tiles to bytes with SIMD, giving the same bits.
+[patch.crates-io]
+vello_cpu = { path = "vendor/vello_cpu" }
