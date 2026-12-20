@@ -254,6 +254,7 @@ QC por frames (negros, congelados, hook, cambios de escena) añadido a
 `nakkash qc`. Pendiente: `render --qc`.
 `nakkash product validate` añadido.
 `nakkash sheet` y `nakkash preview` añadidos.
+Workflow `release-nakkash.yml` añadido (binario precompilado).
 
 Cambios:
 1. `check --json` (salida máquina-legible con `errors[]` y `warnings[]`) y
