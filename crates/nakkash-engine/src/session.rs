@@ -840,19 +840,19 @@ impl Session {
         };
         let voice: Vec<_> = routes
             .iter()
-            .filter(|route| route.id(graph) == audio_report::VOICE)
+            .filter(|route| route.id(graph) == crate::audio_report::VOICE)
             .collect();
         match voice.is_empty() {
-            true => report.violations.push(audio_report::missing(last)),
+            true => report.violations.push(crate::audio_report::missing(last)),
             false => {
                 let seconds = f64::from(frames.end.saturating_sub(frames.start)) / fps;
                 for route in &voice {
-                    audio_report::voice(&sound(route)?, seconds, fps, &mut report);
+                    crate::audio_report::voice(&sound(route)?, seconds, fps, &mut report);
                 }
             }
         }
         let mix = self.mix(0.0..f64::from(frames.end))?;
-        audio_report::clipping(&mix, fps, &mut report);
+        crate::audio_report::clipping(&mix, fps, &mut report);
         let rules = [
             nakkash_query::Code::AudioMissing,
             nakkash_query::Code::AudioOverrun,
