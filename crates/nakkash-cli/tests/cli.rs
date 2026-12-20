@@ -1477,3 +1477,16 @@ fn product_validate_bad() {
     let out = nakkash(&["product", "validate", job.to_str().unwrap()]);
     assert!(!out.status.success());
 }
+
+#[test]
+fn product_beats_prints_five_beats() {
+    let dir = scratch("product-beats");
+    let job = dir.join("job.json");
+    fs::write(&job, r#"{"title":"x","photo":"p.jpg","duration":20.0,"platform":"tiktok"}"#).expect("write");
+    let out = nakkash(&["product", "beats", job.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.contains("hook:"), "{text}");
+    assert!(text.contains("cta:"), "{text}");
+    assert_eq!(text.lines().count(), 5, "{text}");
+}
