@@ -140,8 +140,7 @@ jobs:
             --out out/video.mp4 \
             --codec h264 \
             --video-quality web \
-            --lufs -14 \
-            --true-peak=-1
+            --lufs=-14
           ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration -of default=noprint_wrappers=1 out/video.mp4
 
       - name: Render sample frames
