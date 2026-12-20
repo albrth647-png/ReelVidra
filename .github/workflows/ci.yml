@@ -153,3 +153,24 @@ jobs:
           else
             cargo xtask changelog check
           fi
+
+  # Miri on the audio crate, where the hotspots are.
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup toolchain install nightly --component miri
+      - run: cargo +nightly miri test -p nakkash-audio
+
+  # Cross-compile sanity on the other platforms.
+  cross:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup toolchain install
+      - run: cargo build --locked --workspace
