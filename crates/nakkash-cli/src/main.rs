@@ -128,6 +128,35 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Add caption layers to a scene from an SRT file or a captions JSON: a box and a line per cue, inside a platform's safe area.
+    Captions {
+        /// Path to the scene file.
+        scene: PathBuf,
+        /// An SRT file or a JSON file with a `cues` list (`start`, `end` in seconds, `text`).
+        #[arg(long, value_name = "FILE")]
+        cues: PathBuf,
+        /// The scene file to write; the scene itself by default.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+        /// The safe area to stay inside: `tiktok`, `youtube`, `instagram` or `none`.
+        #[arg(long, value_name = "NAME", default_value = "tiktok")]
+        platform: String,
+        /// `base` draws a dark rounded box behind each caption; `plain` draws the text alone.
+        #[arg(long, value_name = "NAME", default_value = "base")]
+        style: String,
+        /// The largest text size, in px.
+        #[arg(long, value_name = "PX", default_value_t = 38.0)]
+        size: f64,
+        /// The accent colour of the box's stroke.
+        #[arg(long, value_name = "HEX", default_value = "#22D3EE")]
+        accent: String,
+        /// The centre of the captions, in px; by default centred inside the safe area, near its bottom.
+        #[arg(long, value_name = "PX")]
+        x: Option<f64>,
+        /// The centre of the captions, in px.
+        #[arg(long, value_name = "PX")]
+        y: Option<f64>,
+    },
     /// Show where layers are at one moment.
     At {
         /// Path to the scene file.
@@ -717,6 +746,7 @@ impl Command {
     fn file(&self) -> Option<&Path> {
         Some(match self {
             Command::Check { scene, .. }
+            | Command::Captions { scene, .. }
             | Command::At { scene, .. }
             | Command::Slots { scene, .. }
             | Command::Compact { scene, .. }
@@ -860,6 +890,27 @@ fn main() -> ExitCode {
             out,
             timeout,
         } => commands::bench::run(&briefs, &agent, &out, Duration::from_secs(timeout)),
+        Command::Captions {
+            scene,
+            cues,
+            out,
+            platform,
+            style,
+            size,
+            accent,
+            x,
+            y,
+        } => commands::captions::run(&commands::captions::Args {
+            scene,
+            cues,
+            out,
+            platform,
+            style,
+            size,
+            accent,
+            x,
+            y,
+        }),
         Command::At { scene, time, ids } => commands::at::run(&scene, &time, &ids),
         Command::Edit { scene, lines } => match commands::instance::is_instance(&scene) {
             true => commands::instance::edit(&scene, &lines),

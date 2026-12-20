@@ -202,6 +202,33 @@ impl Session {
             .map_err(Clone::clone)
     }
 
+    /// The width and height in px of `text` set in `font`, a font spec as a
+    /// text layer writes it (`Inter Variable 38 700`), in the scene's own
+    /// fonts, its `fit` left out. Commands that place text they make, such
+    /// as `captions`, measure their lines with this.
+    ///
+    /// # Errors
+    /// A font that cannot be read or whose glyphs lack the text.
+    pub fn text_size(&self, font: &str, text: &str) -> Result<[f64; 2]> {
+        let raw = serde_json::json!({
+            "nakkash": 1,
+            "size": "10x10",
+            "dur": "1s",
+            "layers": [{
+                "id": "m",
+                "text": text,
+                "font": font,
+                "fill": "#FFFFFF",
+            }],
+        });
+        let doc = Document::from_value(raw)?;
+        let mut typesetter = Typesetter::new(self.fonts()?.clone());
+        let id = "m".parse::<nakkash_format::Id>()?;
+        let address = Address::layer([id]);
+        let size = crate::geometry::written_text_size(doc.scene(), &address, &mut typesetter)?;
+        Ok([size.width, size.height])
+    }
+
     fn read_fonts(&self) -> Result<FontSet> {
         self.read_font_entries(true)
     }

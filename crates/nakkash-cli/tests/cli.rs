@@ -1408,3 +1408,41 @@ fn a_split_template_keeps_its_hash() {
     assert_eq!(pin(split_path), hash);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn captions_add_a_box_and_a_line_per_cue_inside_the_safe_area() {
+    let dir = scratch("captions");
+    let scene = dir.join("scene.json");
+    fs::write(
+        &scene,
+        r#"{"nakkash":1,"size":"1080x1920","fps":30,"dur":"4s","layers":[
+          {"id":"bg","rect":"1080x1920","fill":"#000000"}]}"#,
+    )
+    .unwrap();
+    let cues = dir.join("cues.json");
+    fs::write(
+        &cues,
+        r#"{"cues":[{"start":0.0,"end":2.0,"text":"Hola marca"},
+          {"start":2.0,"end":4.0,"text":"Compra ya"}]}"#,
+    )
+    .unwrap();
+    let path = scene.to_str().expect("utf-8 path");
+    let cues_path = cues.to_str().expect("utf-8 path");
+    let run = nakkash(&["captions", path, "--cues", cues_path]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert!(stdout(&run).contains("2 captions written"), "{}", stdout(&run));
+    let read = || -> serde_json::Value {
+        serde_json::from_str(&fs::read_to_string(&scene).unwrap()).unwrap()
+    };
+    let written = read();
+    let layers = written["layers"].as_array().unwrap();
+    assert_eq!(layers.len(), 5);
+    assert_eq!(layers[1]["id"], "caption-box-0");
+    // TikTok's safe area on 1080x1920: 1920 - 660 - 92 = 1168.
+    assert_eq!(layers[1]["at"], "540 1168");
+    assert_eq!(layers[2]["id"], "caption-0");
+    // A second run replaces the captions instead of adding a copy.
+    let run = nakkash(&["captions", path, "--cues", cues_path]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    assert_eq!(read()["layers"].as_array().unwrap().len(), 5);
+}

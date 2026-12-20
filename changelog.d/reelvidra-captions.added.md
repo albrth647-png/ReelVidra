@@ -1,0 +1,1 @@
+- Captions: `nakkash captions scene.json --cues captions.srt|json [--platform tiktok|youtube|instagram|none] [--style base|plain]` adds validated caption layers inside the platform safe area (D232).
