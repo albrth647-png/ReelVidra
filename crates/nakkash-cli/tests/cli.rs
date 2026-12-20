@@ -1482,7 +1482,11 @@ fn product_validate_bad() {
 fn product_beats_prints_five_beats() {
     let dir = scratch("product-beats");
     let job = dir.join("job.json");
-    fs::write(&job, r#"{"title":"x","photo":"p.jpg","duration":20.0,"platform":"tiktok"}"#).expect("write");
+    fs::write(
+        &job,
+        r#"{"title":"x","photo":"p.jpg","duration":20.0,"platform":"tiktok"}"#,
+    )
+    .expect("write");
     let out = nakkash(&["product", "beats", job.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     let text = stdout(&out);
@@ -1560,8 +1564,18 @@ fn product_build_writes_scene() {
     let dir = scratch("product-build");
     let job = dir.join("job.json");
     let out = dir.join("scene.json");
-    fs::write(&job, r#"{"title":"x","photo":"p.jpg","duration":20.0,"platform":"tiktok"}"#).expect("write");
-    let run = nakkash(&["product", "build", job.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+    fs::write(
+        &job,
+        r#"{"title":"x","photo":"p.jpg","duration":20.0,"platform":"tiktok"}"#,
+    )
+    .expect("write");
+    let run = nakkash(&[
+        "product",
+        "build",
+        job.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+    ]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
     assert!(out.exists(), "scene written");
     let text = fs::read_to_string(&out).expect("read");
