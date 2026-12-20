@@ -564,6 +564,7 @@ impl Session {
     ///
     /// # Errors
     /// As [`Session::mix`].
+    #[allow(clippy::needless_borrows_for_generic_args)]
     pub fn mix_ducked(
         &self,
         frames: Range<f64>,
