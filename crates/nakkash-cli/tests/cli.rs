@@ -1535,3 +1535,9 @@ fn voice_missing_input_exits_nonzero() {
     let out = nakkash(&["voice", "/definitely/not/here.txt", "--out", "/tmp/voice.wav"]);
     assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
 }
+
+#[test]
+fn captions_missing_input_exits_nonzero() {
+    let out = nakkash(&["captions", "/definitely/not/here.srt", "--out", "/tmp/captions.json"]);
+    assert_ne!(out.status.code(), Some(0), "{}", stderr(&out));
+}
