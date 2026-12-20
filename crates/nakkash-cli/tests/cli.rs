@@ -1548,3 +1548,9 @@ fn check_json_produces_valid_json() {
     let text = stdout(&out);
     let _: serde_json::Value = serde_json::from_str(&text).expect("valid json");
 }
+
+#[test]
+fn check_strict_clean_example_exits_zero() {
+    let out = nakkash(&["check", LAUNCH, "--strict"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+}
