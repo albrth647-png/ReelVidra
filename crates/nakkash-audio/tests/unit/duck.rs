@@ -1,7 +1,7 @@
 use std::f64::consts::PI;
 
-use nakkash_audio::duck::{Ducking, duck};
-use nakkash_audio::{MIX_RATE, Sound, Speaker};
+use super::{Ducking, duck};
+use crate::{MIX_RATE, Sound, Speaker};
 
 fn tone(seconds: f64, amplitude: f32, hz: f64) -> Sound {
     let frames = (seconds * f64::from(MIX_RATE)) as usize;
