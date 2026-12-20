@@ -184,7 +184,8 @@ jobs:
         run: rustup toolchain install nightly
       - run: RUSTFLAGS="-Zsanitizer=address" cargo +nightly test -p nakkash-engine --target x86_64-unknown-linux-gnu
 
-  # Determinism: render a frame and check its hash matches the golden.
+  # Determinism: render the same frame twice in one run and compare hashes.
+  # A mismatch means the renderer is not reproducible (no baseline hash needed).
   determinism:
     runs-on: ubuntu-latest
     steps:
@@ -192,4 +193,13 @@ jobs:
       - name: Install toolchain
         run: rustup toolchain install
       - run: cargo build --locked -p nakkash-cli
-      - run: ./target/debug/nakkash render examples/launch.json --frames 0 --out /tmp/frame.png && sha256sum /tmp/frame.png
+      - name: Render frame A (digest)
+        run: ./target/debug/nakkash render examples/launch.json --frame 0 --digest > /tmp/digest-a.txt
+      - name: Render frame B (digest)
+        run: ./target/debug/nakkash render examples/launch.json --frame 0 --digest > /tmp/digest-b.txt
+      - name: Compare digests
+        run: |
+          set -euo pipefail
+          echo "frame A: $(cat /tmp/digest-a.txt)"
+          echo "frame B: $(cat /tmp/digest-b.txt)"
+          diff /tmp/digest-a.txt /tmp/digest-b.txt

@@ -149,6 +149,11 @@ jobs:
           done
           ls -lh frames
 
+      - name: Generate golden frames (sheet)
+        run: |
+          nakkash sheet build/scene.json --frames 9 --out golden || true
+          ls -lh golden 2>/dev/null || true
+
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -158,6 +163,7 @@ jobs:
           path: |
             out/video.mp4
             frames/
+            golden/
             build/scene.json
             work/check.txt
             work/captions.json
