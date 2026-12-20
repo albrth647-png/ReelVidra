@@ -1,0 +1,1 @@
+- Ducking: `nakkash render --duck voice` lowers every other audio layer by 9 dB while the `voice` layer sounds and recovers after it stops, in the native Rust mix (D230).

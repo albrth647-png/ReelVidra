@@ -528,6 +528,46 @@ impl Session {
         stage("mix", || crate::mix::mix(graph, &routes, frames, sound))
     }
 
+    /// The scene's sound with ducking ([D230]): the layers whose id is
+    /// `voice` are the key, every other audio layer is lowered under it by
+    /// `ducking`, and the two are summed. Without a layer called `voice`
+    /// this is the same as [`Session::mix`].
+    ///
+    /// [D230]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D230-music-ducks-under-the-voice.md
+    ///
+    /// # Errors
+    /// As [`Session::mix`].
+    pub fn mix_ducked(
+        &self,
+        frames: Range<f64>,
+        voice: &str,
+        ducking: &nakkash_audio::duck::Ducking,
+    ) -> Result<nakkash_audio::Sound> {
+        let graph = self.graph()?;
+        let routes = nakkash_scene::routes(graph);
+        if !routes.iter().any(|route| route.id(graph) == voice) {
+            return self.mix(frames);
+        }
+        let base = self.base();
+        let sound = |route: &nakkash_scene::Route| {
+            self.sounds.get(&base.join(route.path())).map_err(|e| {
+                e.at(nakkash_format::key::AUDIO)
+                    .under(nakkash_format::Place::of_layer(route.id(graph)))
+            })
+        };
+        for route in &routes {
+            sound(route)?;
+        }
+        let (key, master): (Vec<_>, Vec<_>) = routes
+            .into_iter()
+            .partition(|route| route.id(graph) == voice);
+        stage("mix", || -> Result<nakkash_audio::Sound> {
+            let key = crate::mix::mix(graph, &key, frames.clone(), &sound)?;
+            let master = crate::mix::mix(graph, &master, frames, &sound)?;
+            Ok(nakkash_audio::duck::duck(&key, &master, ducking))
+        })
+    }
+
     /// The whole frames the scene lasts: from 0 to its length, rounded up.
     ///
     /// # Errors

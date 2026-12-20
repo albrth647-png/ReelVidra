@@ -48,11 +48,11 @@ struct Biquad {
 
 impl Biquad {
     /// `input` through the section.
-    fn run(&self, input: &[f32]) -> Vec<f64> {
+    fn run<T: Copy + Into<f64>>(&self, input: &[T]) -> Vec<f64> {
         let mut out = Vec::with_capacity(input.len());
         let (mut z1, mut z2) = (0.0_f64, 0.0_f64);
-        for &x in input {
-            let x = f64::from(x);
+        for &sample in input {
+            let x: f64 = sample.into();
             let y = self.b[0] * x + z1;
             z1 = self.b[1] * x - self.a[0] * y + z2;
             z2 = self.b[2] * x - self.a[1] * y;
@@ -67,7 +67,7 @@ impl Biquad {
 fn k_weighting(rate: f64) -> [Biquad; 2] {
     let shelf = {
         let (f0, g, q) = (
-            1681.974_450_955_533,
+            1_681.974_450_955_533,
             3.999_843_853_973_347,
             0.707_175_236_955_419_6,
         );

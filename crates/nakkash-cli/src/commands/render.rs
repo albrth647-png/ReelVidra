@@ -99,6 +99,10 @@ pub struct Mastering {
     pub lufs: Option<f64>,
     /// True-peak ceiling in dBTP for the limiter.
     pub true_peak: f64,
+    /// Layer id of the voice that other audio layers duck under ([D230]).
+    ///
+    /// [D230]: https://github.com/lefinehq/nakkash/blob/main/docs/design/decisions/D230-music-ducks-under-the-voice.md
+    pub duck: Option<String>,
 }
 
 impl Default for Mastering {
@@ -106,6 +110,7 @@ impl Default for Mastering {
         Mastering {
             lufs: None,
             true_peak: -1.0,
+            duck: None,
         }
     }
 }
@@ -118,6 +123,21 @@ impl Mastering {
             Some(target) => nakkash_audio::loudness::normalize(&mix, target, self.true_peak),
             None => mix,
         }
+    }
+
+    /// The sound of `session` over `frames` as asked: ducked under the
+    /// voice layer when one is named, then mastered.
+    fn mix(self, session: &Session, frames: Range<u32>) -> Result<nakkash_audio::Sound> {
+        let range = f64::from(frames.start)..f64::from(frames.end);
+        let mix = match &self.duck {
+            Some(voice) => session.mix_ducked(
+                range,
+                voice,
+                &nakkash_audio::duck::Ducking::default(),
+            )?,
+            None => session.mix(range)?,
+        };
+        Ok(self.apply(mix))
     }
 }
 
@@ -332,8 +352,7 @@ pub fn sound(
     out: &Path,
     mastering: Mastering,
 ) -> Result<String> {
-    let range = f64::from(frames.start)..f64::from(frames.end);
-    let mix = mastering.apply(session.mix(range)?);
+    let mix = mastering.mix(session, frames)?;
     fs::write(out, nakkash_audio::wav::encode(&mix))
         .map_err(|e| Diagnostic::io("write", out, &e))?;
     let peak = mix
@@ -482,8 +501,7 @@ pub fn video(
     // so a size can count it.
     let mut sound = match session.plays_sound()? {
         true => {
-            let range = f64::from(frames.start)..f64::from(frames.end);
-            let mix = mastering.apply(session.mix(range)?);
+            let mix = mastering.mix(session, frames.clone())?;
             let track = Soundtrack {
                 rate: mix.rate(),
                 channels: mix.channels().to_vec(),

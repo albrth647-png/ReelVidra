@@ -397,6 +397,11 @@ enum Command {
         /// True-peak ceiling in dBTP for `--lufs`'s limiter.
         #[arg(long, value_name = "DBTP", default_value_t = -1.0)]
         true_peak: f64,
+        /// Layer id of the voice (such as `voice`): every other audio
+        /// layer drops 9 dB while it sounds and recovers after it stops
+        /// (D230).
+        #[arg(long, value_name = "LAYER")]
+        duck: Option<String>,
     },
     /// Compare a scene with a reference render's frames: the error where the
     /// scene draws, and over everything it draws in the compared frames.
@@ -875,6 +880,7 @@ fn main() -> ExitCode {
             digest,
             lufs,
             true_peak,
+            duck,
         } => commands::render::Encoding::named(
             codec.as_deref(),
             video_quality.as_deref(),
@@ -889,7 +895,11 @@ fn main() -> ExitCode {
                 quality.into(),
                 dither,
                 encoding,
-                commands::render::Mastering { lufs, true_peak },
+                commands::render::Mastering {
+                    lufs,
+                    true_peak,
+                    duck,
+                },
                 commands::render::Backend::from_flag(gpu),
             )
         }),

@@ -11,6 +11,7 @@
 //!
 //! This crate knows nothing about scenes, as `nakkash-video` does not.
 
+pub mod duck;
 mod flac;
 mod kernel;
 pub mod loudness;
