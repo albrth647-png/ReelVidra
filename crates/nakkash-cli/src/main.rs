@@ -1000,18 +1000,16 @@ fn main() -> ExitCode {
             cache_dir,
             max_seconds,
         }),
-        Command::Qc { video, scene, json } => commands::qc::run(&commands::qc::Args {
-            video,
-            scene,
-            json,
-        }),
+        Command::Qc { video, scene, json } => {
+            commands::qc::run(&commands::qc::Args { video, scene, json })
+        },
         Command::Assets { action } => action.run(),
-        Command::Preview { scene, port } => commands::preview::run(&commands::preview::Args { scene, port }),
-        Command::Sheet { scene, frames, out } => commands::sheet::run(&commands::sheet::Args {
-            scene,
-            frames,
-            out,
-        }),
+        Command::Preview { scene, port } => {
+            commands::preview::run(&commands::preview::Args { scene, port })
+        },
+        Command::Sheet { scene, frames, out } => {
+            commands::sheet::run(&commands::sheet::Args { scene, frames, out })
+        },
         Command::Product { command } => command.run(),
         Command::Bench {
             briefs,
