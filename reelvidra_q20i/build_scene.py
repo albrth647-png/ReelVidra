@@ -1004,7 +1004,9 @@ def build_captions(captions_path: Path | None) -> list:
     raw = json.loads(captions_path.read_text(encoding="utf-8"))
     cues = raw if isinstance(raw, list) else raw.get("cues", [])
     layers: list = []
-    y = SAFE_Y + SAFE_H - 52.0 - 40.0  # 1348
+    # TikTok's in-feed buttons start at y=1260 of 1920: keep the caption's
+    # lowest edge above that.
+    y = 1260.0 - 52.0 - 40.0  # 1168
     size = 38.0
     pad_x, pad_y = 28.0, 14.0
     max_w = SAFE_W - 64.0  # 804
