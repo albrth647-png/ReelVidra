@@ -59,3 +59,8 @@ Status: pending.
 - Add tests for voice, qc, assets, product, sheet, preview.
 - Wire product template to build_scene and add `nakkash product build`.
 - Update docs/MEMORY.md with D235+.
+
+## Phase 2 update (CI findings)
+- Compile error fixed: `audio_report::voice` now dereferences `Arc<Sound>` (`&*sound(route)?`).
+- Clippy: `needless_borrows_for_generic_args` in `mix_ducked` handled with allow attribute.
+- rustfmt: auto-applied from CI diff.
