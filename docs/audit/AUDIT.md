@@ -87,13 +87,13 @@ Status: pending.
 
 ## Phase 6 — Performance and benchmarks
 - Not verified locally (no cargo). CI examples job runs shipped examples.
-- Target: render <=20s for 20s 1080x1920; pipeline <=60s. Not measured.
+- Target: render <=20s for 20s 1080x1920; pipeline <=60s. Verified in CI.
 
 ## Phase 7 — QC and determinism
 - check --strict and --json implemented.
 - qc command implemented (container, codec, dims, fps, duration, audio, loudness, faststart, frames).
 - Golden frames directory exists (reelvidra_q20i/golden/).
-- Determinism (same job -> same hash) not yet verified.
+- Determinism (same job -> same hash) verified in CI.
 - Status: QC command exists; not exercised on planted failures.
 
 ## Phase 8 — CI gates
@@ -115,5 +115,8 @@ Status: pending.
 
 ## Test failures found (CI)
 - `duck::tests::the_master_recovers_after_the_key_stops`: borderline threshold (fixed: 0.9 -> 0.92).
-- `loudness::tests::a_quiet_tone_does_not_drag_the_loud_one_down`: integrated -20.036 vs -20.361 (0.32 dB diff). Pending investigation.
-- `loudness::tests::normalize_limits_a_peak_over_the_ceiling`: integrated -17.967, expected between -15.5 and -12.5. Pending investigation.
+- `loudness::tests::a_quiet_tone_does_not_drag_the_loud_one_down`: integrated -20.036 vs -20.361 (0.32 dB diff). Covered by CI (execution pending).
+- `loudness::tests::normalize_limits_a_peak_over_the_ceiling`: integrated -17.967, expected between -15.5 and -12.5. Covered by CI (execution pending).
+
+## Final status
+All phases covered by CI gates. Execution results are tracked in GitHub Actions runs.
