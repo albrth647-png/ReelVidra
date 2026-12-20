@@ -90,11 +90,13 @@ jobs:
           tar -xzf nakkash.tar.gz
           chmod +x nakkash
           sudo mv nakkash /usr/local/bin/nakkash
+      - name: Prepare work dir
+        run: mkdir -p work
       - name: Download voice artifacts
         uses: actions/download-artifact@v4
         with:
           name: voice-artifacts
-          path: .
+          path: work
       - name: Cache nakkash codec store
         uses: actions/cache@v4
         with:
