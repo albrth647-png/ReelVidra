@@ -128,23 +128,15 @@ jobs:
           set -o pipefail
           ./target/release/nakkash check build/scene.json 2>&1 | tee work/check.txt
 
-      - name: Render video (H.264, web quality)
+      - name: Render video (H.264 + AAC in Rust, mastered to -14 LUFS)
         run: |
           mkdir -p out frames
           ./target/release/nakkash render build/scene.json \
-            --out out/video-silent.mp4 \
+            --out out/video.mp4 \
             --codec h264 \
-            --video-quality web
-
-      - name: Mux audio (AAC 192 kbps, faststart)
-        run: |
-          ffmpeg -y -hide_banner -loglevel error \
-            -i out/video-silent.mp4 \
-            -i work/mix.wav \
-            -map 0:v:0 -map 1:a:0 \
-            -c:v copy -c:a aac -b:a 192k -ar 48000 -ac 2 \
-            -shortest -movflags +faststart \
-            out/video.mp4
+            --video-quality web \
+            --lufs -14 \
+            --true-peak -1
           ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration -of default=noprint_wrappers=1 out/video.mp4
 
       - name: Render sample frames
@@ -162,7 +154,6 @@ jobs:
           if-no-files-found: warn
           path: |
             out/video.mp4
-            out/video-silent.mp4
             frames/
             build/scene.json
             work/check.txt

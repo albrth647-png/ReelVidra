@@ -1139,6 +1139,12 @@ def main() -> None:
         root_layers.append(layer)
     root_layers += build_dips()
     root_layers += build_captions(work / "captions.json")
+    # The mastered mix, played by nakkash as an audio layer: the render
+    # encodes its AAC and masters it with no ffmpeg step.
+    mix = work / "mix.wav"
+    if mix.exists():
+        shutil.copyfile(mix, assets_dir / "mix.wav")
+        root_layers.append({"id": "mix", "audio": "assets/mix.wav"})
 
     scene = {
         "nakkash": 1,
