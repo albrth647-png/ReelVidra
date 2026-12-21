@@ -1,8 +1,7 @@
-name: Render ReelVidra Q20i (nakkash)
+name: Render ReelVidra video (nakkash)
 
-# Renders the Soundcore Q20i job with nakkash only (no explainer-video).
-# Uses reelvidra_q20i/build_scene.py for the rich scene (hero/zoom/lifestyle/
-# detail/cta, captions, audio). Parallel work runs as separate jobs.
+# Renders either the bundled Q20i demo job (no `job` input) or a SaaS job
+# sent by the worker (`job` input, JSON). Heavy work runs on GitHub Actions.
 on:
   workflow_dispatch:
     inputs:
@@ -16,7 +15,7 @@ on:
           - facebook
           - youtube
       size:
-        description: "Proporcion y resolucion (ancho x alto); auto usa aspect/resolution del job"
+        description: "Proporcion y resolucion (ancho x alto); auto usa el del job"
         required: false
         default: "auto"
         type: choice
@@ -38,6 +37,11 @@ on:
           - "1920x1080"
           - "2560x1440"
           - "3840x2160"
+      job:
+        description: "Trabajo JSON del SaaS (vacio = demo Q20i)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -60,15 +64,29 @@ jobs:
       - name: Install edge-tts
         run: python3 -m pip install --quiet edge-tts
       - name: Synthesise voice and captions (edge-tts)
+        env:
+          JOB_JSON: ${{ inputs.job }}
         run: |
           mkdir -p work
           python3 - <<'PY'
-          import json
-          job = json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
-          open('work/script.txt', 'w', encoding='utf-8').write(job['script'])
+          import json, os
+          raw = os.environ.get('JOB_JSON', '').strip()
+          if raw:
+              job = json.loads(raw)
+          else:
+              job = json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
+          script = job.get('script') or job.get('voice_text') or ''
+          if not script and isinstance(job.get('product'), dict):
+              script = ''
+          open('work/script.txt', 'w', encoding='utf-8').write(script)
+          voice = job.get('voice', 'es-MX-DaliaNeural')
+          if not isinstance(voice, str) or not voice:
+              voice = 'es-MX-DaliaNeural'
+          open('work/voice_name.txt', 'w', encoding='utf-8').write(voice)
           PY
+          VOICE=$(cat work/voice_name.txt)
           edge-tts --file work/script.txt \
-            --voice es-MX-DaliaNeural \
+            --voice "$VOICE" \
             --rate +8% \
             --pitch +2Hz \
             --write-media work/voice.wav \
@@ -100,12 +118,13 @@ jobs:
         run: nakkash codecs fetch
 
   assets:
+    if: ${{ inputs.job == '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install pillow
         run: python3 -m pip install --quiet pillow
-      - name: Generate scene images (nakkash, no explainer)
+      - name: Generate scene images (Q20i demo)
         run: |
           mkdir -p work/scenes
           python3 - <<'PY'
@@ -140,7 +159,7 @@ jobs:
 
   render:
     runs-on: ubuntu-latest
-    needs: [voice, codec, assets]
+    needs: [voice, codec]
     steps:
       - uses: actions/checkout@v4
       - name: Download nakkash binary
@@ -152,13 +171,14 @@ jobs:
       - name: Install pillow
         run: python3 -m pip install --quiet pillow
       - name: Prepare work dir
-        run: mkdir -p work work/scenes build
+        run: mkdir -p work work/scenes work/assets build
       - name: Download voice artifacts
         uses: actions/download-artifact@v4
         with:
           name: voice-artifacts
           path: work
-      - name: Download scene images
+      - name: Download scene images (demo mode)
+        if: ${{ inputs.job == '' }}
         uses: actions/download-artifact@v4
         with:
           name: scene-images
@@ -172,7 +192,55 @@ jobs:
         run: nakkash codecs fetch
       - name: Prepare mix.wav (voice only)
         run: cp work/voice.wav work/mix.wav
-      - name: Build scene (build_scene.py)
+      - name: Build scene (SaaS job)
+        if: ${{ inputs.job != '' }}
+        env:
+          JOB_JSON: ${{ inputs.job }}
+          SIZE_INPUT: ${{ inputs.size }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, urllib.request, urllib.parse
+          raw = os.environ.get('JOB_JSON', '').strip()
+          job = json.loads(raw)
+          work = pathlib.Path('work')
+          work.mkdir(exist_ok=True)
+          assets = work / 'assets'
+          assets.mkdir(exist_ok=True)
+          counter = 0
+          def download(url: str) -> str:
+              global counter
+              counter += 1
+              parsed = urllib.parse.urlparse(url)
+              ext = pathlib.Path(parsed.path).suffix.lower()
+              if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
+                  ext = '.jpg'
+              dst = assets / f'img-{counter}{ext}'
+              urllib.request.urlretrieve(url, dst)
+              return f'assets/img-{counter}{ext}'
+          if isinstance(job.get('photos'), list):
+              for photo in job['photos']:
+                  if isinstance(photo, dict) and isinstance(photo.get('path'), str) and photo['path'].startswith('http'):
+                      photo['path'] = download(photo['path'])
+          slots = job.get('slots')
+          if isinstance(slots, dict):
+              for key, value in list(slots.items()):
+                  if isinstance(value, str) and value.startswith('http'):
+                      slots[key] = download(value)
+          (work / 'job.json').write_text(json.dumps(job, ensure_ascii=False), encoding='utf-8')
+          print('job prepared')
+          PY
+          TEMPLATE=$(python3 - <<'PY'
+          import json, os
+          job = json.loads(os.environ['JOB_JSON'])
+          print(job.get('template_slug') or job.get('template') or 'result-flash')
+          PY
+          )
+          ARGS=(--template "$TEMPLATE" --instance work/job.json --work work --out build/scene.json --platform "${{ inputs.platform }}" --nakkash-root "$PWD")
+          SIZE="${SIZE_INPUT}"
+          if [ -n "$SIZE" ] && [ "$SIZE" != "auto" ]; then ARGS+=(--size "$SIZE"); fi
+          python3 reelvidra_q20i/build_template.py "${ARGS[@]}"
+      - name: Build scene (Q20i demo)
+        if: ${{ inputs.job == '' }}
         run: |
           SIZE="${{ inputs.size }}"
           ARGS=(--work work --out build/scene.json --job reelvidra_q20i/job.json --platform "${{ inputs.platform }}" --nakkash-root "$PWD")
