@@ -187,22 +187,40 @@ def visual_image_full(beat: dict, slots: dict, values: dict, assets: dict, dur: 
                 max_width=bs.SAFE_W * (0.58 if beat.get("badge") else 0.78),
             )
         else:
-            layers.append(
-                bs.text_layer(
-                    "body",
-                    text,
-                    38 * U,
-                    800,
-                    "#FFFFFF",
-                    bs.CX,
-                    bs.ly(1 - 120 / 1020),
-                    max_width=bs.SAFE_W * 0.86,
-                    stroke="#000000",
-                    stroke_width=max(4.0 * U, 4.0),
-                    fx=[bs.ds(0, 8, 0.6)],
-                    anim=ANIM_IN,
-                )
+            body_y = bs.ly(1 - 120 / 1020)
+            body_anim = {
+                "opacity": "0 -> 1 @0s-0.45s out-expo",
+                "y": f"rest+{bs.fmt_num(28 * U)} -> rest @0s-0.45s out-expo",
+            }
+            body = bs.text_layer(
+                "body",
+                text,
+                38 * U,
+                800,
+                "#FFFFFF",
+                bs.CX,
+                body_y,
+                max_width=bs.SAFE_W * 0.86,
+                stroke="#000000",
+                stroke_width=max(4.0 * U, 4.0),
+                fx=[bs.ds(0, 8, 0.6)],
+                anim=body_anim,
             )
+            measured = float(body.get("_measured_width") or 0.0)
+            plate_w = min(bs.SAFE_W, measured + 56 * U)
+            plate_h = 76 * U
+            layers.append(
+                {
+                    "id": "body-plate",
+                    "at": f"{bs.fmt_num(bs.CX)} {bs.fmt_num(body_y)}",
+                    "shapes": [
+                        {"rect": [round(plate_w, 2), round(plate_h, 2)], "round": round(18 * U, 2)},
+                        {"fill": "#03060CE6"},
+                    ],
+                    "anim": body_anim,
+                }
+            )
+            layers.append(body)
 
     badge = beat.get("badge")
     if badge:
@@ -239,23 +257,38 @@ def visual_image_full(beat: dict, slots: dict, values: dict, assets: dict, dur: 
     if price_left:
         price = resolve_value(slots, values, price_left)
         if price:
-            layers.append(
-                bs.text_layer(
-                    "price-left",
-                    price,
-                    54 * U,
-                    900,
-                    bs.ACCENT,
-                    bs.CX,
-                    bs.ly(1 - 160 / 1020),
-                    max_width=bs.SAFE_W * 0.7,
-                    fx=[bs.ds(0, 9, 0.5)],
-                    anim={
-                        "opacity": "0 -> 1 @0.3s-0.8s out-expo",
-                        "y": f"rest+{bs.fmt_num(24 * U)} -> rest @0.3s-0.8s out-expo",
-                    },
-                )
+            price_y = bs.ly(1 - 160 / 1020)
+            price_anim = {
+                "opacity": "0 -> 1 @0.3s-0.8s out-expo",
+                "y": f"rest+{bs.fmt_num(24 * U)} -> rest @0.3s-0.8s out-expo",
+            }
+            price_layer = bs.text_layer(
+                "price-left",
+                price,
+                54 * U,
+                900,
+                bs.ACCENT,
+                bs.CX,
+                price_y,
+                max_width=bs.SAFE_W * 0.7,
+                fx=[bs.ds(0, 9, 0.5)],
+                anim=price_anim,
             )
+            measured = float(price_layer.get("_measured_width") or 0.0)
+            plate_w = min(bs.SAFE_W, measured + 56 * U)
+            plate_h = 76 * U
+            layers.append(
+                {
+                    "id": "price-left-plate",
+                    "at": f"{bs.fmt_num(bs.CX)} {bs.fmt_num(price_y)}",
+                    "shapes": [
+                        {"rect": [round(plate_w, 2), round(plate_h, 2)], "round": round(18 * U, 2)},
+                        {"fill": "#03060CE6"},
+                    ],
+                    "anim": price_anim,
+                }
+            )
+            layers.append(price_layer)
     layers.append(bs.vignette_layer("vignette", 0.24))
     layers.append(bs.grain_layer("grain", 0.03, 11))
     return layers

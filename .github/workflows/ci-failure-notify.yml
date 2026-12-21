@@ -25,7 +25,11 @@ jobs:
           WF_SHA: ${{ github.event.workflow_run.head_sha }}
           WF_URL: ${{ github.event.workflow_run.html_url }}
         run: |
-          curl -sS --fail -o /dev/null \
+          if [ -z "${TG_BOT_TOKEN}" ] || [ -z "${TG_CHAT_ID}" ]; then
+            echo "Telegram secrets not configured; skipping notification."
+            exit 0
+          fi
+          curl -sS --fail --max-time 15 -o /dev/null \
             "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TG_CHAT_ID}" \
             --data-urlencode "text=CI failed: ${WF_NAME} on ${WF_BRANCH} (${WF_SHA:0:7}) ${WF_URL}"

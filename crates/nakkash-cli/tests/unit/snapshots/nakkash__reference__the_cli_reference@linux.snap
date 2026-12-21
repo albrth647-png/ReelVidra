@@ -180,6 +180,26 @@ expression: text
           "long_help": null
         },
         {
+          "id": "strict",
+          "long": "strict",
+          "short": null,
+          "value_names": [
+            "STRICT"
+          ],
+          "positional": false,
+          "takes_value": false,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "false"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Treat warnings as errors: exit 1 when the report has a warning",
+          "long_help": null
+        },
+        {
           "id": "json",
           "long": "json",
           "short": null,
@@ -197,6 +217,206 @@ expression: text
           "possible_values": [],
           "conflicts_with": [],
           "help": "For an instance: print its problems as JSON objects, with what was measured, the limit and a hint, beside the check",
+          "long_help": null
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "captions",
+      "path": "nakkash captions",
+      "usage": "Usage: nakkash captions [OPTIONS] --cues <FILE> <SCENE>",
+      "about": "Add caption layers to a scene from an SRT file or a captions JSON: a box and a line per cue, inside a platform's safe area",
+      "long_about": null,
+      "args": [
+        {
+          "id": "scene",
+          "long": null,
+          "short": null,
+          "value_names": [
+            "SCENE"
+          ],
+          "positional": true,
+          "takes_value": true,
+          "repeatable": false,
+          "required": true,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Path to the scene file",
+          "long_help": null
+        },
+        {
+          "id": "cues",
+          "long": "cues",
+          "short": null,
+          "value_names": [
+            "FILE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": true,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "An SRT file or a JSON file with a `cues` list (`start`, `end` in seconds, `text`)",
+          "long_help": null
+        },
+        {
+          "id": "out",
+          "long": "out",
+          "short": null,
+          "value_names": [
+            "FILE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The scene file to write; the scene itself by default",
+          "long_help": null
+        },
+        {
+          "id": "platform",
+          "long": "platform",
+          "short": null,
+          "value_names": [
+            "NAME"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "tiktok"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The safe area to stay inside: `tiktok`, `facebook`, `youtube`, `instagram` or `none`",
+          "long_help": null
+        },
+        {
+          "id": "style",
+          "long": "style",
+          "short": null,
+          "value_names": [
+            "NAME"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "base"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "`base` draws a dark rounded box behind each caption; `plain` draws the text alone",
+          "long_help": null
+        },
+        {
+          "id": "size",
+          "long": "size",
+          "short": null,
+          "value_names": [
+            "PX"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "38"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The largest text size, in px",
+          "long_help": null
+        },
+        {
+          "id": "accent",
+          "long": "accent",
+          "short": null,
+          "value_names": [
+            "HEX"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "#22D3EE"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The accent colour of the box's stroke",
+          "long_help": null
+        },
+        {
+          "id": "x",
+          "long": "x",
+          "short": null,
+          "value_names": [
+            "PX"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The centre of the captions, in px; by default centred inside the safe area, near its bottom",
+          "long_help": null
+        },
+        {
+          "id": "y",
+          "long": "y",
+          "short": null,
+          "value_names": [
+            "PX"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The centre of the captions, in px",
+          "long_help": null
+        },
+        {
+          "id": "max_cps",
+          "long": "max-cps",
+          "short": null,
+          "value_names": [
+            "N"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "20"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The highest allowed reading rate, in characters a second",
           "long_help": null
         }
       ],
@@ -569,6 +789,628 @@ expression: text
           "possible_values": [],
           "conflicts_with": [],
           "help": "The folder the variants are written to",
+          "long_help": null
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "voice",
+      "path": "nakkash voice",
+      "usage": "Usage: nakkash voice [OPTIONS] --out-wav <FILE>",
+      "about": "Synthesise speech from text into a WAV, with captions (SRT + JSON)",
+      "long_about": null,
+      "args": [
+        {
+          "id": "text",
+          "long": "text",
+          "short": null,
+          "value_names": [
+            "TEXT"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The text to speak",
+          "long_help": null
+        },
+        {
+          "id": "script_file",
+          "long": "script-file",
+          "short": null,
+          "value_names": [
+            "FILE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "A file holding the script (UTF-8)",
+          "long_help": null
+        },
+        {
+          "id": "voice",
+          "long": "voice",
+          "short": null,
+          "value_names": [
+            "NAME"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "es-MX-DaliaNeural"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The voice name, e.g. `es-MX-DaliaNeural`",
+          "long_help": null
+        },
+        {
+          "id": "lang",
+          "long": "lang",
+          "short": null,
+          "value_names": [
+            "CODE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "es"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The language code, e.g. `es` or `es-MX`",
+          "long_help": null
+        },
+        {
+          "id": "rate",
+          "long": "rate",
+          "short": null,
+          "value_names": [
+            "RATE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "+0%"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Rate adjustment, e.g. `+8%`",
+          "long_help": null
+        },
+        {
+          "id": "pitch",
+          "long": "pitch",
+          "short": null,
+          "value_names": [
+            "PITCH"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "+0Hz"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Pitch adjustment, e.g. `+2Hz`",
+          "long_help": null
+        },
+        {
+          "id": "out_wav",
+          "long": "out-wav",
+          "short": null,
+          "value_names": [
+            "FILE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": true,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The WAV file to write",
+          "long_help": null
+        },
+        {
+          "id": "out_json",
+          "long": "out-json",
+          "short": null,
+          "value_names": [
+            "FILE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The captions JSON to write",
+          "long_help": null
+        },
+        {
+          "id": "out_srt",
+          "long": "out-srt",
+          "short": null,
+          "value_names": [
+            "FILE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The SRT file to write",
+          "long_help": null
+        },
+        {
+          "id": "provider",
+          "long": "provider",
+          "short": null,
+          "value_names": [
+            "NAME"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "edge"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Provider: `edge` (default)",
+          "long_help": null
+        },
+        {
+          "id": "cache_dir",
+          "long": "cache-dir",
+          "short": null,
+          "value_names": [
+            "DIR"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Folder for the hash cache",
+          "long_help": null
+        },
+        {
+          "id": "max_seconds",
+          "long": "max-seconds",
+          "short": null,
+          "value_names": [
+            "S"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Refuse a voice longer than this many seconds",
+          "long_help": null
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "qc",
+      "path": "nakkash qc",
+      "usage": "Usage: nakkash qc [OPTIONS] <VIDEO>",
+      "about": "Quality-check a finished video file (container, codec, dims, fps, duration, audio, loudness, faststart)",
+      "long_about": null,
+      "args": [
+        {
+          "id": "video",
+          "long": null,
+          "short": null,
+          "value_names": [
+            "VIDEO"
+          ],
+          "positional": true,
+          "takes_value": true,
+          "repeatable": false,
+          "required": true,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Path to the video file",
+          "long_help": null
+        },
+        {
+          "id": "scene",
+          "long": "scene",
+          "short": null,
+          "value_names": [
+            "FILE"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "The scene file, for expected dimensions/duration/fps",
+          "long_help": null
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "short": null,
+          "value_names": [
+            "JSON"
+          ],
+          "positional": false,
+          "takes_value": false,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "false"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Print the report as JSON",
+          "long_help": null
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "assets",
+      "path": "nakkash assets",
+      "usage": "Usage: nakkash assets [OPTIONS] <COMMAND>",
+      "about": "Prepare and cache assets (images)",
+      "long_about": null,
+      "args": [],
+      "commands": [
+        {
+          "name": "prepare",
+          "path": "nakkash assets prepare",
+          "usage": "Usage: nakkash assets prepare [OPTIONS] --out <FILE> <INPUT>",
+          "about": "Prepare an image: validate, hash and cache it",
+          "long_about": null,
+          "args": [
+            {
+              "id": "input",
+              "long": null,
+              "short": null,
+              "value_names": [
+                "INPUT"
+              ],
+              "positional": true,
+              "takes_value": true,
+              "repeatable": false,
+              "required": true,
+              "global": false,
+              "defaults": [],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "URL (https://) or relative path to an image",
+              "long_help": null
+            },
+            {
+              "id": "out",
+              "long": "out",
+              "short": null,
+              "value_names": [
+                "FILE"
+              ],
+              "positional": false,
+              "takes_value": true,
+              "repeatable": false,
+              "required": true,
+              "global": false,
+              "defaults": [],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "Where to write the prepared asset",
+              "long_help": null
+            },
+            {
+              "id": "max_bytes",
+              "long": "max-bytes",
+              "short": null,
+              "value_names": [
+                "N"
+              ],
+              "positional": false,
+              "takes_value": true,
+              "repeatable": false,
+              "required": false,
+              "global": false,
+              "defaults": [
+                "10485760"
+              ],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "Maximum download size in bytes",
+              "long_help": null
+            },
+            {
+              "id": "cache_dir",
+              "long": "cache-dir",
+              "short": null,
+              "value_names": [
+                "DIR"
+              ],
+              "positional": false,
+              "takes_value": true,
+              "repeatable": false,
+              "required": false,
+              "global": false,
+              "defaults": [],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "Folder for the content-hash cache",
+              "long_help": null
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "product",
+      "path": "nakkash product",
+      "usage": "Usage: nakkash product [OPTIONS] <COMMAND>",
+      "about": "Product video helpers",
+      "long_about": null,
+      "args": [],
+      "commands": [
+        {
+          "name": "validate",
+          "path": "nakkash product validate",
+          "usage": "Usage: nakkash product validate [OPTIONS] <JOB>",
+          "about": "Validate a product job JSON",
+          "long_about": null,
+          "args": [
+            {
+              "id": "job",
+              "long": null,
+              "short": null,
+              "value_names": [
+                "JOB"
+              ],
+              "positional": true,
+              "takes_value": true,
+              "repeatable": false,
+              "required": true,
+              "global": false,
+              "defaults": [],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "Path to the job JSON",
+              "long_help": null
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "beats",
+          "path": "nakkash product beats",
+          "usage": "Usage: nakkash product beats [OPTIONS] <JOB>",
+          "about": "Print the beats with voice-driven timestamps for a job",
+          "long_about": null,
+          "args": [
+            {
+              "id": "job",
+              "long": null,
+              "short": null,
+              "value_names": [
+                "JOB"
+              ],
+              "positional": true,
+              "takes_value": true,
+              "repeatable": false,
+              "required": true,
+              "global": false,
+              "defaults": [],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "Path to the job JSON",
+              "long_help": null
+            }
+          ],
+          "commands": []
+        },
+        {
+          "name": "build",
+          "path": "nakkash product build",
+          "usage": "Usage: nakkash product build [OPTIONS] --out <FILE> <JOB>",
+          "about": "Build a scene JSON from a product job",
+          "long_about": null,
+          "args": [
+            {
+              "id": "job",
+              "long": null,
+              "short": null,
+              "value_names": [
+                "JOB"
+              ],
+              "positional": true,
+              "takes_value": true,
+              "repeatable": false,
+              "required": true,
+              "global": false,
+              "defaults": [],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "Path to the job JSON",
+              "long_help": null
+            },
+            {
+              "id": "out",
+              "long": "out",
+              "short": null,
+              "value_names": [
+                "FILE"
+              ],
+              "positional": false,
+              "takes_value": true,
+              "repeatable": false,
+              "required": true,
+              "global": false,
+              "defaults": [],
+              "possible_values": [],
+              "conflicts_with": [],
+              "help": "Where to write the scene JSON",
+              "long_help": null
+            }
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "sheet",
+      "path": "nakkash sheet",
+      "usage": "Usage: nakkash sheet [OPTIONS] --out <DIR> <SCENE>",
+      "about": "Render a handful of evenly spaced frames of a scene",
+      "long_about": null,
+      "args": [
+        {
+          "id": "scene",
+          "long": null,
+          "short": null,
+          "value_names": [
+            "SCENE"
+          ],
+          "positional": true,
+          "takes_value": true,
+          "repeatable": false,
+          "required": true,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Path to the scene file",
+          "long_help": null
+        },
+        {
+          "id": "frames",
+          "long": "frames",
+          "short": null,
+          "value_names": [
+            "N"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "9"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "How many frames to render",
+          "long_help": null
+        },
+        {
+          "id": "out",
+          "long": "out",
+          "short": null,
+          "value_names": [
+            "DIR"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": true,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Directory to write the frames into",
+          "long_help": null
+        }
+      ],
+      "commands": []
+    },
+    {
+      "name": "preview",
+      "path": "nakkash preview",
+      "usage": "Usage: nakkash preview [OPTIONS] <SCENE>",
+      "about": "Serve a scene in a local browser for visual review",
+      "long_about": null,
+      "args": [
+        {
+          "id": "scene",
+          "long": null,
+          "short": null,
+          "value_names": [
+            "SCENE"
+          ],
+          "positional": true,
+          "takes_value": true,
+          "repeatable": false,
+          "required": true,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Path to the scene file",
+          "long_help": null
+        },
+        {
+          "id": "port",
+          "long": "port",
+          "short": null,
+          "value_names": [
+            "PORT"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "8080"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "TCP port to listen on",
           "long_help": null
         }
       ],
@@ -1484,6 +2326,82 @@ expression: text
           "possible_values": [],
           "conflicts_with": [],
           "help": "Hand compositing and the heaviest effects to the GPU, for a faster preview that approximates the CPU's frames (D74). A machine without a hardware GPU says so and draws on the CPU",
+          "long_help": null
+        },
+        {
+          "id": "lufs",
+          "long": "lufs",
+          "short": null,
+          "value_names": [
+            "LUFS"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Master the sound to N LUFS (EBU R128): scale it to that programme loudness and limit true peaks to `--true-peak` (D229). Without it the mix's level is left alone",
+          "long_help": null
+        },
+        {
+          "id": "true_peak",
+          "long": "true-peak",
+          "short": null,
+          "value_names": [
+            "DBTP"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "-1"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "True-peak ceiling in dBTP for `--lufs`'s limiter",
+          "long_help": null
+        },
+        {
+          "id": "duck",
+          "long": "duck",
+          "short": null,
+          "value_names": [
+            "LAYER"
+          ],
+          "positional": false,
+          "takes_value": true,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Layer id of the voice (such as `voice`): every other audio layer drops 9 dB while it sounds and recovers after it stops (D230)",
+          "long_help": null
+        },
+        {
+          "id": "qc",
+          "long": "qc",
+          "short": null,
+          "value_names": [
+            "QC"
+          ],
+          "positional": false,
+          "takes_value": false,
+          "repeatable": false,
+          "required": false,
+          "global": false,
+          "defaults": [
+            "false"
+          ],
+          "possible_values": [],
+          "conflicts_with": [],
+          "help": "Run QC on the rendered video and fail if it does not pass",
           "long_help": null
         }
       ],

@@ -64,7 +64,7 @@ fn a_voice_longer_than_the_scene_is_an_error() {
 #[test]
 fn a_mix_over_full_scale_is_a_warning() {
     let mut report = Report::default();
-    let loud = sound(0.5, |n| match n == 24_000 {
+    let loud = sound(0.6, |n| match n == 24_000 {
         true => 1.5,
         false => 0.0,
     });

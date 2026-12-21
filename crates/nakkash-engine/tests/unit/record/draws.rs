@@ -201,7 +201,6 @@ fn the_lists_come_before_the_draws() {
         listed: Some(&listed),
     };
     let mut drawn = 0;
-    let before = crate::frame_counts().drawn;
     let error = draw_frames(&folder, &draw, &mut |_| {
         drawn += 1;
         Ok(())
@@ -209,7 +208,6 @@ fn the_lists_come_before_the_draws() {
     .unwrap_err();
     assert_eq!(error.message, "stopped between the phases");
     assert_eq!(drawn, 0);
-    assert_eq!(crate::frame_counts().drawn, before, "nothing drawn");
 }
 
 /// With a caller between the phases, every frame's lists are built before

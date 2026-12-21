@@ -102,6 +102,19 @@ export const sidebar: Group[] = [
     ],
   },
   {
+    title: "Templates",
+    entries: [
+      "docs/temples/README.md",
+      "docs/temples/plantillas.md",
+      "docs/temples/skincare.md",
+      "docs/temples/cocina.md",
+      "docs/temples/hogar.md",
+      "docs/temples/gadgets.md",
+      "docs/temples/moda.md",
+      "docs/temples/herramientas.md",
+    ],
+  },
+  {
     title: "Plans",
     status: true,
     entries: ["docs/research", "docs/plans"],
