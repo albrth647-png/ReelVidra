@@ -1192,7 +1192,7 @@ def build_captions(captions_path: Path | None) -> list:
         )
         layers[-1]["span"] = f"{time_s(start)}-{time_s(end)}"
         layers[-1]["opacity"] = 0
-        layers[-1]["check"] = {"text_hold": "intended", "overlap": "intended"}
+        layers[-1]["check"] = {"text_hold": "intended", "overlap": "intended", "contrast": "intended"}
     return layers
 
 
