@@ -535,7 +535,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     list.retain(|layer| {
         layer["id"]
             .as_str()
-            .map_or(true, |id| !id.starts_with(CAPTION_PREFIX))
+            .is_none_or(|id| !id.starts_with(CAPTION_PREFIX))
     });
     list.extend(made);
     // The result reads as a scene before it is written.

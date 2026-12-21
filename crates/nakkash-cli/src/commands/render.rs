@@ -248,6 +248,7 @@ fn report_gpu(session: &Session) {
 /// # Errors
 /// As drawing and writing, or an invalid-value diagnostic when `encoding`
 /// is set for PNG files.
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     path: &Path,
     frames: Option<Frames>,

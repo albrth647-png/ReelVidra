@@ -2,7 +2,7 @@
 //! directory, for a quick visual review ([D236]).
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
 use nakkash_engine::{Diagnostic, Kind, Result};

@@ -61,10 +61,10 @@ fn validate(job: &PathBuf) -> Result<ExitCode> {
     } else if obj.contains_key("duration") {
         issues.push("duration must be a number".to_owned());
     }
-    if let Some(p) = obj.get("platform").and_then(|x| x.as_str()) {
-        if !["tiktok", "youtube", "instagram", "facebook"].contains(&p) {
-            issues.push(format!("unknown platform `{p}`"));
-        }
+    if let Some(p) = obj.get("platform").and_then(|x| x.as_str())
+        && !["tiktok", "youtube", "instagram", "facebook"].contains(&p)
+    {
+        issues.push(format!("unknown platform `{p}`"));
     }
 
     if issues.is_empty() {

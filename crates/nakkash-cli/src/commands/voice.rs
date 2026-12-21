@@ -11,7 +11,7 @@
 //! stays as the fallback until that lands.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
 use nakkash_engine::{Diagnostic, Kind, Result};
@@ -112,21 +112,18 @@ pub fn run(args: &Args) -> Result<ExitCode> {
     }
     if let Some(max) = args.max_seconds {
         // Rough check: parse duration from cues JSON.
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&cues_json) {
-            if let Some(last) = v
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&cues_json)
+            && let Some(last) = v
                 .get("cues")
                 .and_then(|c| c.as_array())
                 .and_then(|a| a.last())
-            {
-                if let Some(end) = last.get("end").and_then(|e| e.as_f64()) {
-                    if end > max {
-                        return Err(Diagnostic::new(
-                            Kind::Invalid,
-                            format!("voice lasts {end:.2}s, more than the allowed {max:.2}s"),
-                        ));
-                    }
-                }
-            }
+            && let Some(end) = last.get("end").and_then(|e| e.as_f64())
+            && end > max
+        {
+            return Err(Diagnostic::new(
+                Kind::Invalid,
+                format!("voice lasts {end:.2}s, more than the allowed {max:.2}s"),
+            ));
         }
     }
 

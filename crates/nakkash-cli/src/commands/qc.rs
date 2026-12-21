@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use nakkash_audio::{Sound, loudness};
+use nakkash_audio::loudness;
 use nakkash_engine::{Diagnostic, Kind, Result};
 
 /// The arguments of `nakkash qc`.
@@ -113,7 +113,7 @@ pub fn run(args: &Args) -> Result<ExitCode> {
 
     // Expected from scene.
     let (exp_w, exp_h, exp_fps, exp_dur) = expected_from_scene(args.scene.as_deref());
-    if exp_w > 0 && (width as i64 != exp_w || height as i64 != exp_h) {
+    if exp_w > 0 && (width != exp_w || height != exp_h) {
         issues.push(format!(
             "dimensions {width}x{height}, expected {exp_w}x{exp_h}"
         ));
@@ -235,10 +235,9 @@ pub fn run(args: &Args) -> Result<ExitCode> {
             }
         });
         println!("{}", serde_json::to_string_pretty(&j).unwrap_or_default());
+    } else if passed {
+        println!("qc: PASS");
     } else {
-        if passed {
-            println!("qc: PASS");
-        } else {
             for i in &issues {
                 println!("qc: FAIL - {i}");
             }
@@ -336,13 +335,11 @@ fn frame_checks(video: &Path) -> Vec<String> {
     if let Ok(o) = out {
         let text = String::from_utf8_lossy(&o.stderr);
         for line in text.lines() {
-            if line.contains("black_start") {
-                // black_start:0 black_end:1 black_duration:1
-                if let Some(dur) = parse_field(line, "black_duration") {
-                    if dur >= 0.5 {
-                        issues.push(format!("black frame run of {dur:.2}s"));
-                    }
-                }
+            if line.contains("black_start")
+                && let Some(dur) = parse_field(line, "black_duration")
+                && dur >= 0.5
+            {
+                issues.push(format!("black frame run of {dur:.2}s"));
             }
         }
     }
@@ -363,12 +360,11 @@ fn frame_checks(video: &Path) -> Vec<String> {
     if let Ok(o) = out {
         let text = String::from_utf8_lossy(&o.stderr);
         for line in text.lines() {
-            if line.contains("freeze_start") {
-                if let Some(dur) = parse_field(line, "freeze_duration") {
-                    if dur >= 1.2 {
-                        issues.push(format!("frozen frame run of {dur:.2}s"));
-                    }
-                }
+            if line.contains("freeze_start")
+                && let Some(dur) = parse_field(line, "freeze_duration")
+                && dur >= 1.2
+            {
+                issues.push(format!("frozen frame run of {dur:.2}s"));
             }
         }
     }
