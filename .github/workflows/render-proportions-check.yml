@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download nakkash binary
         run: |
-          curl -sL https://github.com/albrth647-png/ReelVidra/releases/download/v0.1.0/nakkash-linux-x64.tar.gz -o nakkash.tar.gz
+          curl -sL https://github.com/albrth647-png/ReelVidra/releases/download/v0.1.1/nakkash-linux-x64.tar.gz -o nakkash.tar.gz
           tar -xzf nakkash.tar.gz
           chmod +x nakkash
           sudo mv nakkash /usr/local/bin/nakkash

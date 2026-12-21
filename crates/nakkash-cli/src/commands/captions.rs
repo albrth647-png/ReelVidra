@@ -493,7 +493,7 @@ fn layers(
             "at": at,
             "opacity": 0,
             "anim": anim,
-            "check": {"text_hold": "intended", "overlap": "intended"}
+            "check": {"text_hold": "intended", "overlap": "intended", "contrast": "intended"}
         }));
     }
     Ok(out)

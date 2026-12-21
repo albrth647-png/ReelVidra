@@ -11,7 +11,7 @@ Describe a video as a small scene file. nakkash checks it, edits it and renders 
 - **Native rendering.** Float-precision compositing, true motion blur, H.264/HEVC/ProRes/AV1 straight out.
 - **Existing work comes in.** `.aep` projects and `.mogrt` templates import as scenes ([compatibility](docs/compatibility.md)).
 
-**Status:** early development; build from source or download the precompiled Linux binary (`v0.1.0` in GitHub Releases). The project was called motion until 2026-11-17 ([why nakkash](docs/design/decisions/D073-the-project-is-named-nakkash.md)).
+**Status:** early development; build from source or download the precompiled Linux binary (`v0.1.1` in GitHub Releases). The project was called motion until 2026-11-17 ([why nakkash](docs/design/decisions/D073-the-project-is-named-nakkash.md)).
 
 ## Showcase
 
