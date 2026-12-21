@@ -1,0 +1,29 @@
+{
+  "name": "result-flash",
+  "title": "El Resultado en 3 Segundos",
+  "niche": "skincare",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [10],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "resultado_foto": {"type": "image", "role": "image", "brief": "close-up del resultado, fondo limpio, min 1080px"},
+    "detalle_foto": {"type": "image", "role": "image", "brief": "detalle clave del producto, min 720px"},
+    "producto_foto": {"type": "image", "role": "image", "brief": "producto solo, fondo neutro, min 1080px"},
+    "numero": {"type": "text", "role": "title", "brief": "3-6 palabras con numero o tiempo"},
+    "beneficio": {"type": "text", "role": "body", "brief": "4-8 palabras, beneficio concreto"},
+    "precio": {"type": "text", "role": "price", "brief": "formato $XX.XX"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de alto contraste", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "result", "start": 0.0, "end": 2.0, "visual": "image_full", "image": "resultado_foto", "text": "numero", "role": "title"},
+    {"id": "detail", "start": 2.0, "end": 4.0, "visual": "image_full", "image": "detalle_foto", "text": "beneficio", "role": "body"},
+    {"id": "product", "start": 4.0, "end": 6.0, "visual": "image_full", "image": "producto_foto", "literal": "1 gesto. 0 esfuerzo.", "role": "body"},
+    {"id": "price", "start": 6.0, "end": 8.0, "visual": "price", "price": "precio"},
+    {"id": "cta", "start": 8.0, "end": 10.0, "visual": "cta", "text": "cta"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 2, "hook_motion_within_seconds": 2.0}
+}

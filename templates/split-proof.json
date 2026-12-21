@@ -1,0 +1,37 @@
+{
+  "name": "split-proof",
+  "title": "La Comparación Visual",
+  "niche": "hogar",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [24],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "foto_caro": {"type": "image", "role": "image", "brief": "producto caro o categoria, min 720px"},
+    "precio_caro": {"type": "text", "role": "price", "brief": "precio real y verificable"},
+    "foto_este": {"type": "image", "role": "image", "brief": "producto propio, min 1080px"},
+    "feature_1": {"type": "text", "role": "body", "brief": "2-4 palabras"},
+    "feature_2": {"type": "text", "role": "body", "brief": "2-4 palabras"},
+    "feature_3": {"type": "text", "role": "body", "brief": "2-4 palabras"},
+    "foto_feature_1": {"type": "image", "role": "image", "brief": "feature 1 en accion, min 720px"},
+    "foto_feature_2": {"type": "image", "role": "image", "brief": "feature 2 en accion, min 720px"},
+    "foto_feature_3": {"type": "image", "role": "image", "brief": "feature 3 en accion, min 720px"},
+    "precio_real": {"type": "text", "role": "price", "brief": "precio real"},
+    "cierre": {"type": "text", "role": "body", "brief": "4-8 palabras"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "hook", "start": 0.0, "end": 3.0, "visual": "image_full", "image": "foto_este", "literal": "¿Cuánto crees que cuesta?", "role": "title"},
+    {"id": "split", "start": 3.0, "end": 8.0, "visual": "split", "images": ["foto_caro", "foto_este"], "labels": ["precio_caro", "?"]},
+    {"id": "feature1", "start": 8.0, "end": 11.0, "visual": "image_full", "image": "foto_feature_1", "text": "feature_1", "role": "body"},
+    {"id": "feature2", "start": 11.0, "end": 14.0, "visual": "image_full", "image": "foto_feature_2", "text": "feature_2", "role": "body"},
+    {"id": "feature3", "start": 14.0, "end": 17.0, "visual": "image_full", "image": "foto_feature_3", "text": "feature_3", "role": "body"},
+    {"id": "reveal", "start": 17.0, "end": 20.0, "visual": "price", "price": "precio_real"},
+    {"id": "cierre", "start": 20.0, "end": 22.0, "visual": "text_card", "text": "cierre"},
+    {"id": "cta", "start": 22.0, "end": 24.0, "visual": "cta", "text": "cta"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 3, "hook_motion_within_seconds": 2.0}
+}

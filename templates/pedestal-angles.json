@@ -1,0 +1,34 @@
+{
+  "name": "pedestal-angles",
+  "title": "El Mostrador Giratorio",
+  "niche": "moda",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [20],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "foto_angulo_1": {"type": "image", "role": "image", "brief": "angulo 1 (frente), min 720px"},
+    "foto_angulo_2": {"type": "image", "role": "image", "brief": "angulo 2 (lado), min 720px"},
+    "foto_angulo_3": {"type": "image", "role": "image", "brief": "angulo 3 (detalle), min 720px"},
+    "etiqueta_angulo_1": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "etiqueta_angulo_2": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "etiqueta_angulo_3": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "nombre_pieza": {"type": "text", "role": "title", "brief": "2-4 palabras"},
+    "numero_pieza": {"type": "text", "role": "label", "brief": "formato Pieza N 01"},
+    "hook": {"type": "text", "role": "title", "brief": "2-5 palabras"},
+    "precio": {"type": "text", "role": "price", "brief": "formato $XX.XX"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "presentacion", "start": 0.0, "end": 3.0, "visual": "image_full", "image": "foto_angulo_1", "text": "hook", "role": "title"},
+    {"id": "angulo1", "start": 3.0, "end": 7.0, "visual": "image_full", "image": "foto_angulo_1", "text": "etiqueta_angulo_1", "role": "label"},
+    {"id": "angulo2", "start": 7.0, "end": 11.0, "visual": "image_full", "image": "foto_angulo_2", "text": "etiqueta_angulo_2", "role": "label"},
+    {"id": "angulo3", "start": 11.0, "end": 15.0, "visual": "image_full", "image": "foto_angulo_3", "text": "etiqueta_angulo_3", "role": "label"},
+    {"id": "ficha", "start": 15.0, "end": 18.0, "visual": "ficha", "text": "nombre_pieza", "sub": "numero_pieza", "price": "precio"},
+    {"id": "cta", "start": 18.0, "end": 20.0, "visual": "cta", "text": "cta"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 3, "hook_motion_within_seconds": 2.0}
+}

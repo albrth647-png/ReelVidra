@@ -1,0 +1,33 @@
+{
+  "name": "mini-story",
+  "title": "La Historia en 4 Actos",
+  "niche": "hogar",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [24],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "foto_problema": {"type": "image", "role": "image", "brief": "problema real, min 720px"},
+    "texto_problema": {"type": "text", "role": "title", "brief": "3-6 palabras"},
+    "foto_producto": {"type": "image", "role": "image", "brief": "producto solo, fondo neutro, min 1080px"},
+    "foto_uso": {"type": "image", "role": "image", "brief": "producto en accion, min 720px"},
+    "beneficio": {"type": "text", "role": "body", "brief": "4-8 palabras"},
+    "foto_resultado": {"type": "image", "role": "image", "brief": "resultado final, min 720px"},
+    "texto_resultado": {"type": "text", "role": "title", "brief": "3-6 palabras"},
+    "rating": {"type": "number", "role": "number", "brief": "calificacion 1-5"},
+    "reviews": {"type": "text", "role": "label", "brief": "cantidad de resenas"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "problema", "start": 0.0, "end": 4.0, "visual": "image_full", "image": "foto_problema", "text": "texto_problema", "role": "title"},
+    {"id": "descubrimiento", "start": 4.0, "end": 8.0, "visual": "image_full", "image": "foto_producto", "literal": "Encontré esto", "role": "title"},
+    {"id": "uso", "start": 8.0, "end": 14.0, "visual": "image_full", "image": "foto_uso", "text": "beneficio", "role": "body"},
+    {"id": "resultado", "start": 14.0, "end": 18.0, "visual": "image_full", "image": "foto_resultado", "text": "texto_resultado", "role": "title"},
+    {"id": "social", "start": 18.0, "end": 21.0, "visual": "rating", "rating": "rating", "reviews": "reviews"},
+    {"id": "cta", "start": 21.0, "end": 24.0, "visual": "cta", "text": "cta"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 3, "hook_motion_within_seconds": 2.0}
+}

@@ -22,8 +22,54 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 W, H, FPS = 1080, 1920, 30
-SAFE_X, SAFE_Y, SAFE_W, SAFE_H = 72.0, 140.0, 868.0, 1300.0
-CX = SAFE_X + SAFE_W / 2.0  # 506
+ASPECT = "9:16"
+U = 1.0  # typography/component scale that fits the safe box (1.0 at 1080x1920)
+
+# Safe box of the 9:16 TikTok design at 1080x1920; U is measured against it.
+BASE_SAFE_W, BASE_SAFE_H = 840.0, 1020.0
+
+# Canvas sizes per aspect and resolution (same table as worker/src/services/video.ts).
+RESOLUTION_SIZES = {
+    "9:16": {"720p": (720, 1280), "1080p": (1080, 1920), "1440p": (1440, 2560), "2k": (1440, 2560), "4k": (2160, 3840)},
+    "4:5": {"720p": (720, 900), "1080p": (1080, 1350), "1440p": (1440, 1800), "2k": (1440, 1800), "4k": (2160, 2700)},
+    "1:1": {"720p": (720, 720), "1080p": (1080, 1080), "1440p": (1440, 1440), "2k": (1440, 1440), "4k": (2160, 2160)},
+    "16:9": {"720p": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "2k": (2560, 1440), "4k": (3840, 2160)},
+}
+
+# Safe margins as fractions of the canvas: left/right of W, top/bottom of H.
+# 9:16 keeps the measured 1080x1920 margins for every platform; the other
+# aspects have their own box because platform UI covers a different share.
+SAFE_FRACTIONS = {
+    "9:16": {
+        "tiktok": {"left": 120 / 1080, "right": 120 / 1080, "top": 240 / 1920, "bottom": 660 / 1920},
+        "facebook": {"left": 65 / 1080, "right": 65 / 1080, "top": 269 / 1920, "bottom": 672 / 1920},
+        "youtube": {"left": 100 / 1080, "right": 200 / 1080, "top": 250 / 1920, "bottom": 300 / 1920},
+        "instagram": {"left": 60 / 1080, "right": 60 / 1080, "top": 108 / 1920, "bottom": 320 / 1920},
+    },
+    "4:5": {
+        "tiktok": {"left": 0.06, "right": 0.06, "top": 0.06, "bottom": 0.13},
+        "facebook": {"left": 0.055, "right": 0.055, "top": 0.07, "bottom": 0.13},
+        "youtube": {"left": 0.055, "right": 0.075, "top": 0.06, "bottom": 0.09},
+        "instagram": {"left": 0.05, "right": 0.05, "top": 0.05, "bottom": 0.09},
+    },
+    "1:1": {
+        "tiktok": {"left": 0.06, "right": 0.06, "top": 0.06, "bottom": 0.11},
+        "facebook": {"left": 0.055, "right": 0.055, "top": 0.07, "bottom": 0.11},
+        "youtube": {"left": 0.055, "right": 0.07, "top": 0.06, "bottom": 0.08},
+        "instagram": {"left": 0.05, "right": 0.05, "top": 0.05, "bottom": 0.08},
+    },
+    "16:9": {
+        "tiktok": {"left": 0.075, "right": 0.075, "top": 0.08, "bottom": 0.14},
+        "facebook": {"left": 0.06, "right": 0.06, "top": 0.08, "bottom": 0.13},
+        "youtube": {"left": 0.06, "right": 0.06, "top": 0.06, "bottom": 0.10},
+        "instagram": {"left": 0.06, "right": 0.06, "top": 0.06, "bottom": 0.10},
+    },
+}
+
+# Defaults for 1080x1920 TikTok; configure_layout() overwrites them per size.
+SAFE_X, SAFE_Y = 120.0, 240.0
+SAFE_W, SAFE_H = 840.0, 1020.0
+CX = SAFE_X + SAFE_W / 2.0
 ACCENT = "#22D3EE"
 TEXT = "#FFFFFF"
 BG = "#0B1020"
@@ -221,6 +267,71 @@ def text_layer(
     return layer
 
 
+def parse_size(raw) -> tuple[int, int]:
+    if isinstance(raw, str):
+        parts = raw.lower().strip().split("x")
+        if len(parts) != 2:
+            raise SystemExit(f"invalid size `{raw}`; use WxH")
+        w, h = int(parts[0]), int(parts[1])
+    else:
+        w, h = int(raw[0]), int(raw[1])
+    return w, h
+
+
+def aspect_of(w: int, h: int) -> str:
+    ratio = w / float(h)
+    for aspect in RESOLUTION_SIZES:
+        a, b = aspect.split(":")
+        target = int(a) / int(b)
+        if abs(ratio - target) / target < 0.02:
+            return aspect
+    return "9:16"
+
+
+def resolve_size(job: dict | None, cli_size=None) -> tuple[int, int]:
+    """Pick the canvas size: --size, then aspect/resolution, then job size."""
+    if cli_size:
+        return parse_size(cli_size)
+    job = job or {}
+    if job.get("resolution"):
+        aspect = str(job.get("aspect") or "9:16").strip()
+        resolution = str(job.get("resolution")).strip().lower()
+        sizes = RESOLUTION_SIZES.get(aspect, RESOLUTION_SIZES["9:16"])
+        return sizes.get(resolution, sizes["1080p"])
+    if job.get("size"):
+        return parse_size(job["size"])
+    return RESOLUTION_SIZES["9:16"]["1080p"]
+
+
+def configure_layout(size: tuple[int, int], platform: str = "tiktok", fps: int = 30, nakkash_root: Path | None = None) -> None:
+    """Apply canvas size, aspect safe box, typography scale and font root."""
+    global W, H, FPS, ASPECT, U, SAFE_X, SAFE_Y, SAFE_W, SAFE_H, CX, _FONT_PATH
+    w, h = int(size[0]), int(size[1])
+    if w <= 0 or h <= 0 or w % 2 or h % 2:
+        raise SystemExit("size must be positive even numbers")
+    W, H, FPS = w, h, int(fps or 30)
+    ASPECT = aspect_of(W, H)
+    plat = platform if platform in SAFE_FRACTIONS[ASPECT] else "tiktok"
+    safe = SAFE_FRACTIONS[ASPECT][plat]
+    SAFE_X = safe["left"] * W
+    SAFE_Y = safe["top"] * H
+    SAFE_W = W - (safe["left"] + safe["right"]) * W
+    SAFE_H = H - (safe["top"] + safe["bottom"]) * H
+    CX = SAFE_X + SAFE_W / 2.0
+    U = min(SAFE_W / BASE_SAFE_W, SAFE_H / BASE_SAFE_H)
+    if nakkash_root is not None:
+        _FONT_PATH = font_path(Path(nakkash_root))
+        _FONT_CACHE.clear()
+
+
+def lx(fraction: float) -> float:
+    return SAFE_X + SAFE_W * fraction
+
+
+def ly(fraction: float) -> float:
+    return SAFE_Y + SAFE_H * fraction
+
+
 def strip_private(obj):
     if isinstance(obj, dict):
         return {k: strip_private(v) for k, v in obj.items() if not k.startswith("_")}
@@ -240,11 +351,12 @@ def keys_frames(fn, frames: int, nd: int = 4) -> list:
 def vignette_layer(layer_id: str, strength: float) -> dict:
     alpha = round(strength * 255)
     color = f"#000000{alpha:02X}"
+    radius = max(W, H) * 0.75
     return {
         "id": layer_id,
-        "at": "540 960",
+        "at": f"{fmt_num(W / 2)} {fmt_num(H / 2)}",
         "shapes": [
-            {"ellipse": [2880, 2880]},
+            {"ellipse": [round(radius * 2, 2), round(radius * 2, 2)]},
             {
                 "gradient-fill": [
                     {"stop": "#000000", "opacity": 0, "offset": 0.1875},
@@ -252,7 +364,7 @@ def vignette_layer(layer_id: str, strength: float) -> dict:
                 ],
                 "type": "radial",
                 "start": [0, 0],
-                "end": [1440, 0],
+                "end": [round(radius, 2), 0],
             },
         ],
         "check": BLEED,
@@ -270,9 +382,9 @@ def scrim_layers() -> list:
     return [
         {
             "id": "scrim-top",
-            "at": f"540 {fmt_num(top_end / 2)}",
+            "at": f"{fmt_num(W / 2)} {fmt_num(top_end / 2)}",
             "shapes": [
-                {"rect": [1080, top_end]},
+                {"rect": [W, round(top_end, 2)]},
                 {
                     "gradient-fill": [
                         {"stop": "#03060C", "opacity": 0.82, "offset": 0},
@@ -288,9 +400,9 @@ def scrim_layers() -> list:
         },
         {
             "id": "scrim-bottom",
-            "at": f"540 {fmt_num((bottom_start + H) / 2)}",
+            "at": f"{fmt_num(W / 2)} {fmt_num((bottom_start + H) / 2)}",
             "shapes": [
-                {"rect": [1080, H - bottom_start]},
+                {"rect": [W, round(H - bottom_start, 2)]},
                 {
                     "gradient-fill": [
                         {"stop": "#03060C", "opacity": 0.0, "offset": 0},
@@ -313,14 +425,14 @@ def stage_image_layer(scene_id: str, dur: float, motion: str) -> dict:
         "image": f"assets/scene-{scene_id}.png",
         "box": [W, H],
         "fit": "cover",
-        "position": [540, 960],
+        "position": [round(W / 2, 3), round(H / 2, 3)],
         "anim": {"opacity": "0 -> 1 @0s-0.65s out-expo"},
     }
     if motion == "kenburns":
-        x0 = 540 + 0.025 * W
-        x1 = 540 - 0.025 * W
-        y0 = 960 - 0.015 * H
-        y1 = 960 + 0.015 * H
+        x0 = W / 2 + 0.025 * W
+        x1 = W / 2 - 0.025 * W
+        y0 = H / 2 - 0.015 * H
+        y1 = H / 2 + 0.015 * H
         layer["position"] = [round(x0, 3), round(y0, 3)]
         curve = f"@0s-{time_s(dur)} cubic(.5,0,.5,1)"
         layer["anim"]["x"] = f"{fmt_num(x0, 3)} -> {fmt_num(x1, 3)} {curve}"
@@ -353,13 +465,13 @@ def build_hero(job: dict, dur: float) -> list:
     layers += scrim_layers()
     title = product["title"]
     subtitle = product["brand"]
-    title_y = SAFE_Y + 84
-    sub_y = title_y + 58 * 0.82
+    title_y = ly(84 / 1020)
+    sub_y = title_y + SAFE_H * (58 * 0.82 / 1020)
     layers.append(
         text_layer(
             "title",
             title,
-            58,
+            58 * U,
             900,
             "#FFFFFF",
             CX,
@@ -368,7 +480,7 @@ def build_hero(job: dict, dur: float) -> list:
             fx=[ds(0, 9, 0.55)],
             anim={
                 "opacity": "0 -> 1 @0s-0.65s out-expo",
-                "y": "rest+30 -> rest @0s-0.65s out-expo",
+                "y": f"rest+{fmt_num(30 * U)} -> rest @0s-0.65s out-expo",
             },
         )
     )
@@ -376,7 +488,7 @@ def build_hero(job: dict, dur: float) -> list:
         text_layer(
             "subtitle",
             subtitle,
-            36,
+            36 * U,
             600,
             "#FFFFFFDB",
             CX,
@@ -385,7 +497,7 @@ def build_hero(job: dict, dur: float) -> list:
             fx=[ds(0, 7, 0.6)],
             anim={
                 "opacity": "0 -> 1 @0s-0.65s out-expo",
-                "y": "rest+30 -> rest @0s-0.65s out-expo",
+                "y": f"rest+{fmt_num(30 * U)} -> rest @0s-0.65s out-expo",
             },
         )
     )
@@ -408,13 +520,13 @@ def build_lifestyle(job: dict, dur: float) -> list:
     layers += scrim_layers()
     title = product["benefitTitle"]
     subtitle = (product.get("benefits") or [""])[0]
-    title_y = SAFE_Y + 84
-    sub_y = title_y + 58 * 0.82
+    title_y = ly(84 / 1020)
+    sub_y = title_y + SAFE_H * (58 * 0.82 / 1020)
     layers.append(
         text_layer(
             "title",
             title,
-            58,
+            58 * U,
             900,
             "#FFFFFF",
             CX,
@@ -423,7 +535,7 @@ def build_lifestyle(job: dict, dur: float) -> list:
             fx=[ds(0, 9, 0.55)],
             anim={
                 "opacity": "0 -> 1 @0s-0.65s out-expo",
-                "y": "rest+30 -> rest @0s-0.65s out-expo",
+                "y": f"rest+{fmt_num(30 * U)} -> rest @0s-0.65s out-expo",
             },
         )
     )
@@ -432,7 +544,7 @@ def build_lifestyle(job: dict, dur: float) -> list:
             text_layer(
                 "subtitle",
                 subtitle,
-                36,
+                36 * U,
                 600,
                 "#FFFFFFDB",
                 CX,
@@ -441,7 +553,7 @@ def build_lifestyle(job: dict, dur: float) -> list:
                 fx=[ds(0, 7, 0.6)],
                 anim={
                     "opacity": "0 -> 1 @0s-0.65s out-expo",
-                    "y": "rest+30 -> rest @0s-0.65s out-expo",
+                    "y": f"rest+{fmt_num(30 * U)} -> rest @0s-0.65s out-expo",
                 },
             )
         )
@@ -483,12 +595,12 @@ def build_detail(job: dict, dur: float) -> list:
             "image": "assets/scene-detail.png",
             "box": [W, H],
             "fit": "cover",
-            "position": [540, 960],
+            "position": [round(W / 2, 3), round(H / 2, 3)],
         },
         {
             "id": "dim",
-            "rect": "1080x1920",
-            "at": "540 960",
+            "rect": f"{W}x{H}",
+            "at": f"{fmt_num(W / 2)} {fmt_num(H / 2)}",
             "fill": "#03050A",
             "opacity": 0.42,
             "check": BLEED,
@@ -504,17 +616,17 @@ def build_detail(job: dict, dur: float) -> list:
         {
             "id": "ring",
             "at": f"{fmt_num(fx_c)} {fmt_num(fy_c)}",
-            "shapes": [{"ellipse": [radius_px, radius_px]}, {"stroke": ACCENT, "width": 7}],
+            "shapes": [{"ellipse": [radius_px, radius_px]}, {"stroke": ACCENT, "width": max(2.0, 7 * U)}],
             "anim": {"scale": keys_frames(ring_scale, frames, nd=5)},
         },
         {
             "id": "ring-dashed",
             "at": f"{fmt_num(fx_c)} {fmt_num(fy_c)}",
             "shapes": [
-                {"ellipse": [radius_px + 40, radius_px + 40]},
+                {"ellipse": [radius_px + 40 * U, radius_px + 40 * U]},
                 {
                     "stroke": ACCENT,
-                    "width": 3,
+                    "width": max(1.5, 3 * U),
                     "opacity": 0.55,
                     "dash": 14,
                     "gap": 16,
@@ -526,17 +638,21 @@ def build_detail(job: dict, dur: float) -> list:
         },
     ]
 
+    card_w, card_h = SAFE_W * 0.84, SAFE_H * (230 / 1020)
+    card_x = SAFE_X + (SAFE_W - card_w) / 2.0
+    card_y = ly(1 - 230 / 1020 - 150 / 1020)
+
     # Arrow: straight line + head, both following enter() and card lift().
     def arrow_points(t: float):
         enter = enter_of(t)
-        lift = (1.0 - enter) * 42.0
-        x1 = 141.44 + 729.12 * 0.72
-        y1 = 1060.0 + lift
+        lift = (1.0 - enter) * 42.0 * U
+        x1 = card_x + card_w * 0.72
+        y1 = card_y + lift
         radius = base_r * (0.86 + 0.14 * enter)
         x2 = fx_c + radius * 0.65
         y2 = fy_c + radius * 0.72
         ang = math.atan2(y2 - y1, x2 - x1)
-        head = 17.0
+        head = 17.0 * U
         hx1 = x2 - head * math.cos(ang - 0.42)
         hy1 = y2 - head * math.sin(ang - 0.42)
         hx2 = x2 - head * math.cos(ang + 0.42)
@@ -566,7 +682,7 @@ def build_detail(job: dict, dur: float) -> list:
             "anchor": [0, 0],
             "shapes": [
                 {"path": line_keys[0][1], "anim": {"path": line_keys}},
-                {"stroke": ACCENT, "width": 4, "cap": "round"},
+                {"stroke": ACCENT, "width": max(2.0, 4 * U), "cap": "round"},
             ],
         }
     )
@@ -582,12 +698,9 @@ def build_detail(job: dict, dur: float) -> list:
         }
     )
 
-    card_w, card_h = SAFE_W * 0.84, 230.0
-    card_x = SAFE_X + (SAFE_W - card_w) / 2.0  # 141.44
-    card_y = SAFE_Y + SAFE_H - card_h - 150.0  # 1060
     enter_anim = {
         "opacity": "0 -> 1 @0.25s-0.95s out-expo",
-        "y": "rest+42 -> rest @0.25s-0.95s out-expo",
+        "y": f"rest+{fmt_num(42 * U)} -> rest @0.25s-0.95s out-expo",
     }
     layers.append(
         {
@@ -597,9 +710,9 @@ def build_detail(job: dict, dur: float) -> list:
             "shapes": [
                 {
                     "group": [
-                        {"rect": [round(card_w, 3), card_h], "round": 30},
+                        {"rect": [round(card_w, 3), card_h], "round": round(30 * U, 2)},
                         {"fill": "#080E1AE0"},
-                        {"stroke": "#FFFFFF2E", "width": 2},
+                        {"stroke": "#FFFFFF2E", "width": max(1.5, 2 * U)},
                     ],
                     "position": [round(card_x + card_w / 2.0, 3), round(card_y + card_h / 2.0, 3)],
                 }
@@ -610,20 +723,22 @@ def build_detail(job: dict, dur: float) -> list:
     )
     title = product["featureTitle"]
     detail = product["featureDetail"]
+    ft_size, fd_size = 36 * U, 32 * U
+    inner_w = card_w - 68 * U
     layers.append(
         text_layer(
             "feature-title",
             title,
-            36,
+            ft_size,
             900,
             "#FFFFFF",
-            card_x + 34 + fit_size(title, 36, 900, card_w - 68)[1] / 2.0,
-            card_y + 66,
-            max_width=card_w - 68,
+            card_x + 34 * U,
+            card_y + card_h * (66 / 230),
+            max_width=inner_w,
             align="left",
             anim={
                 "opacity": "0 -> 1 @0.25s-0.95s out-expo",
-                "y": "rest+42 -> rest @0.25s-0.95s out-expo",
+                "y": f"rest+{fmt_num(42 * U)} -> rest @0.25s-0.95s out-expo",
             },
         )
     )
@@ -631,16 +746,16 @@ def build_detail(job: dict, dur: float) -> list:
         text_layer(
             "feature-detail",
             detail,
-            32,
+            fd_size,
             600,
             "#FFFFFFC7",
-            card_x + 34 + fit_size(detail, 32, 600, card_w - 68)[1] / 2.0,
-            card_y + 134,
-            max_width=card_w - 68,
+            card_x + 34 * U,
+            card_y + card_h * (134 / 230),
+            max_width=inner_w,
             align="left",
             anim={
                 "opacity": "0 -> 1 @0.25s-0.95s out-expo",
-                "y": "rest+42 -> rest @0.25s-0.95s out-expo",
+                "y": f"rest+{fmt_num(42 * U)} -> rest @0.25s-0.95s out-expo",
             },
         )
     )
@@ -677,26 +792,26 @@ def cart_paths(size: float = 42.0) -> tuple[str, list]:
 
 def build_cta(job: dict, dur: float) -> list:
     product = job["product"]
-    card_w = SAFE_W * 0.86  # 746.48
-    card_h = min(SAFE_H * 0.52, 760.0)  # 676
-    card_x = SAFE_X + (SAFE_W - card_w) / 2.0  # 132.76
-    card_top = SAFE_Y + SAFE_H * 0.48 - card_h / 2.0  # 384
+    card_w = SAFE_W * 0.86
+    card_h = SAFE_H * 0.52
+    card_x = SAFE_X + (SAFE_W - card_w) / 2.0
+    card_top = ly(0.48) - card_h / 2.0
     card_cx = card_x + card_w / 2.0  # 506
     frames = int(round(dur * FPS - 0.001))
 
     layers: list = [
         {
             "id": "bg",
-            "rect": "1080x1920",
-            "at": "540 960",
+            "rect": f"{W}x{H}",
+            "at": f"{fmt_num(W / 2)} {fmt_num(H / 2)}",
             "fill": BG,
             "check": BLEED,
         },
         {
             "id": "glow",
-            "at": f"540 {fmt_num(H * 0.45)}",
+            "at": f"{fmt_num(W / 2)} {fmt_num(H * 0.45)}",
             "shapes": [
-                {"ellipse": [2112, 2112]},
+                {"ellipse": [round(W * 1.956, 2), round(W * 1.956, 2)]},
                 {
                     "gradient-fill": [
                         {"stop": ACCENT, "opacity": 1.0, "offset": 0},
@@ -704,7 +819,7 @@ def build_cta(job: dict, dur: float) -> list:
                     ],
                     "type": "radial",
                     "start": [0, 0],
-                    "end": [1056, 0],
+                    "end": [round(W * 0.978, 2), 0],
                 },
             ],
             "anim": {"opacity": keys_frames(lambda t: 0.14 + 0.1 * math.sin(1.4 * t), frames, nd=4)},
@@ -712,12 +827,12 @@ def build_cta(job: dict, dur: float) -> list:
         },
         {
             "id": "dots",
-            "at": "24 24",
+            "at": f"{fmt_num(24 * U)} {fmt_num(24 * U)}",
             "shapes": [
-                {"ellipse": [2.2, 2.2]},
+                {"ellipse": [round(2.2 * U, 2), round(2.2 * U, 2)]},
                 {"fill": "#FFFFFF", "opacity": 0.06},
-                {"repeater": 22, "position": [48, 0]},
-                {"repeater": 40, "position": [0, 48]},
+                {"repeater": max(4, int(W // (48 * U))), "position": [round(48 * U, 2), 0]},
+                {"repeater": max(6, int(H // (48 * U))), "position": [0, round(48 * U, 2)]},
             ],
             "check": {"unsafe": "intended"},
         },
@@ -725,12 +840,12 @@ def build_cta(job: dict, dur: float) -> list:
 
     # Stars (no enter alpha in EndCardCTA; they only ride the card lift).
     star_groups = []
-    s_size = 34.0
-    gap = s_size + 8.0
-    start_x = card_cx - (5 * gap) / 2.0 + gap / 2.0  # 422
+    s_size = 34.0 * U
+    gap = s_size + 8.0 * U
+    start_x = card_cx - (5 * gap) / 2.0 + gap / 2.0
     for i in range(5):
         cx_i = start_x + i * gap + 12.0 * (s_size / 24.0)
-        cy_i = card_top + 66.0 + 12.0 * (s_size / 24.0)
+        cy_i = card_top + card_h * (66 / (1020 * 0.52)) + 12.0 * (s_size / 24.0)
         star_groups.append(
             {"group": [{"path": star_path(s_size)}], "position": [round(cx_i, 3), round(cy_i, 3)]}
         )
@@ -744,13 +859,13 @@ def build_cta(job: dict, dur: float) -> list:
                     "group": [
                         {"path": star_path(s_size)},
                         {"fill": "#FBBF24"},
-                        {"stroke": "#FBBF24", "width": 2},
+                        {"stroke": "#FBBF24", "width": max(1.5, 2 * U)},
                     ],
                     "position": [g["position"][0], g["position"][1]],
                 }
                 for g in star_groups
             ],
-            "anim": {"y": "rest+46 -> rest @0.12s-0.9s out-expo"},
+            "anim": {"y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo"},
         }
     )
 
@@ -762,9 +877,9 @@ def build_cta(job: dict, dur: float) -> list:
             "shapes": [
                 {
                     "group": [
-                        {"rect": [round(card_w, 3), card_h], "round": 36},
+                        {"rect": [round(card_w, 3), round(card_h, 3)], "round": round(36 * U, 2)},
                         {"fill": "#FFFFFF", "opacity": 0.07},
-                        {"stroke": "#FFFFFF", "width": 2, "opacity": 0.18},
+                        {"stroke": "#FFFFFF", "width": max(1.5, 2 * U), "opacity": 0.18},
                     ],
                     "position": [round(card_cx, 3), round(card_top + card_h / 2.0, 3)],
                 }
@@ -772,7 +887,7 @@ def build_cta(job: dict, dur: float) -> list:
             "fx": [ds(20, 26, 0.5)],
             "anim": {
                 "opacity": "0 -> 1 @0.12s-0.9s out-expo",
-                "y": "rest+46 -> rest @0.12s-0.9s out-expo",
+                "y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo",
             },
         }
     )
@@ -782,7 +897,7 @@ def build_cta(job: dict, dur: float) -> list:
         text_layer(
             "title",
             title,
-            52,
+            52 * U,
             900,
             "#FFFFFF",
             card_cx,
@@ -790,7 +905,7 @@ def build_cta(job: dict, dur: float) -> list:
             max_width=card_w * 0.82,
             anim={
                 "opacity": "0 -> 1 @0.12s-0.9s out-expo",
-                "y": "rest+46 -> rest @0.12s-0.9s out-expo",
+                "y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo",
             },
         )
     )
@@ -801,7 +916,7 @@ def build_cta(job: dict, dur: float) -> list:
             text_layer(
                 "price",
                 price,
-                86,
+                86 * U,
                 900,
                 ACCENT,
                 card_cx,
@@ -810,14 +925,14 @@ def build_cta(job: dict, dur: float) -> list:
                 fx=[ds(0, 11, 0.4)],
                 anim={
                     "opacity": "0 -> 1 @0.45s-1.2s out-expo",
-                    "y": "rest+46 -> rest @0.12s-0.9s out-expo",
+                    "y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo",
                 },
             )
         )
 
     compare_at = product.get("compareAt", "")
     if compare_at and price:
-        cmp_size = 36.0
+        cmp_size = 36.0 * U
         cmp_y = card_top + card_h * 0.61
         cmp_w = measure(compare_at, cmp_size, 700)
         eff_cmp, _ = fit_size(compare_at, cmp_size, 700, card_w * 0.6)
@@ -833,7 +948,7 @@ def build_cta(job: dict, dur: float) -> list:
                 max_width=card_w * 0.6,
                 anim={
                     "opacity": "0 -> 1 @0.55s-1.3s out-expo",
-                    "y": "rest+46 -> rest @0.12s-0.9s out-expo",
+                    "y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo",
                 },
             )
         )
@@ -843,19 +958,19 @@ def build_cta(job: dict, dur: float) -> list:
                 "id": "strike",
                 "at": f"{fmt_num(card_cx)} {fmt_num(cmp_y)}",
                 "shapes": [
-                    {"group": [{"rect": [round(cmp_w + 12.0, 2), 3]}, {"fill": "#FFFFFFB8"}]}
+                    {"group": [{"rect": [round(cmp_w + 12.0 * U, 2), max(2.0, 3 * U)]}, {"fill": "#FFFFFFB8"}]}
                 ],
                 "anim": {
                     "opacity": "0 -> 1 @0.55s-1.3s out-expo",
-                    "y": "rest+46 -> rest @0.12s-0.9s out-expo",
+                    "y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo",
                 },
             }
         )
 
     # CTA button: pivot carries the pulse and the card lift; children carry fade.
-    btn_w = min(card_w * 0.76, 620.0)  # 567.32
-    btn_h = 104.0
-    btn_y = card_top + card_h * 0.79  # 984.4
+    btn_w = min(card_w * 0.76, 620.0 * U)
+    btn_h = 104.0 * U
+    btn_y = card_top + card_h * 0.79
     btn_anim = {"opacity": "0 -> 1 @0.7s-1.35s out-expo"}
 
     def pulse(t: float) -> float:
@@ -867,7 +982,7 @@ def build_cta(job: dict, dur: float) -> list:
             "pivot": True,
             "at": f"{fmt_num(card_cx)} {fmt_num(btn_y)}",
             "anim": {
-                "y": "rest+46 -> rest @0.12s-0.9s out-expo",
+                "y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo",
                 "scale": keys_frames(pulse, frames, nd=5),
             },
         }
@@ -878,7 +993,7 @@ def build_cta(job: dict, dur: float) -> list:
             "parent": "cta-btn",
             "at": "0 0",
             "shapes": [
-                {"rect": [round(btn_w, 3), btn_h], "round": btn_h / 2.0},
+                {"rect": [round(btn_w, 3), round(btn_h, 3)], "round": round(btn_h / 2.0, 3)},
                 {"fill": ACCENT},
             ],
             "fx": [ds(12, 17, 0.35)],
@@ -887,9 +1002,9 @@ def build_cta(job: dict, dur: float) -> list:
     )
 
     cta_text = product.get("cta", "Compra ahora")
-    icon_size = 42.0
-    cta_size = 36.0
-    gap_px = 14.0
+    icon_size = 42.0 * U
+    cta_size = 36.0 * U
+    gap_px = 14.0 * U
     cta_w = measure(cta_text, cta_size, 900)
     total_w = icon_size + gap_px + cta_w
     start_x = -total_w / 2.0
@@ -902,14 +1017,12 @@ def build_cta(job: dict, dur: float) -> list:
             "shapes": [
                 {"path": cart_d},
                 *wheels,
-                {"stroke": "#041018", "width": 2.6, "cap": "round", "join": "round"},
+                {"stroke": "#041018", "width": max(1.5, 2.6 * U), "cap": "round", "join": "round"},
             ],
             "anim": {"opacity": "0 -> 1 @0.7s-1.35s out-expo"},
         }
     )
     cta_x = start_x + icon_size + gap_px
-    cta_fit, _ = fit_size(cta_text, cta_size, 900, btn_w * 0.72)
-    cta_eff_w = measure(cta_text, cta_fit, 900)
     layers.append(
         text_layer(
             "btn-text",
@@ -917,7 +1030,7 @@ def build_cta(job: dict, dur: float) -> list:
             cta_size,
             900,
             "#041018",
-            cta_x + cta_eff_w / 2.0,
+            cta_x,
             2.0,
             max_width=btn_w * 0.72,
             align="left",
@@ -980,8 +1093,8 @@ def build_dips() -> list:
         layers.append(
             {
                 "id": f"dip-{i}",
-                "rect": "1080x1920",
-                "at": "540 960",
+                "rect": f"{W}x{H}",
+                "at": f"{fmt_num(W / 2)} {fmt_num(H / 2)}",
                 "fill": BG,
                 "span": f"{time_s(t0)}-{time_s(t1)}",
                 "opacity": 0,
@@ -1004,12 +1117,12 @@ def build_captions(captions_path: Path | None) -> list:
     raw = json.loads(captions_path.read_text(encoding="utf-8"))
     cues = raw if isinstance(raw, list) else raw.get("cues", [])
     layers: list = []
-    # TikTok's in-feed buttons start at y=1260 of 1920: keep the caption's
-    # lowest edge above that.
-    y = 1260.0 - 52.0 - 40.0  # 1168
-    size = 38.0
-    pad_x, pad_y = 28.0, 14.0
-    max_w = SAFE_W - 64.0  # 804
+    # Sit the caption above the bottom edge of the safe box (TikTok's in-feed
+    # buttons start there), scaled with the canvas and the safe height.
+    y = ly(1 - 92 / 1020)
+    size = 38.0 * U
+    pad_x, pad_y = 28.0 * U, 14.0 * U
+    max_w = SAFE_W - 64.0 * U
     for idx, cue in enumerate(cues):
         try:
             start = float(cue["start"])
@@ -1044,7 +1157,7 @@ def build_captions(captions_path: Path | None) -> list:
             a = 0.0 if t <= start or t >= end else cue_alpha(t)
             keys.append([time_s(t), round(a, 4)])
         opacity_track = keys
-        y_track = f"rest+12 -> rest @{time_s(start)}-{time_s(enter_end)} out-cubic"
+        y_track = f"rest+{fmt_num(12 * U)} -> rest @{time_s(start)}-{time_s(enter_end)} out-cubic"
         base_anim = {"opacity": opacity_track, "y": y_track}
 
         layers.append(
@@ -1053,7 +1166,7 @@ def build_captions(captions_path: Path | None) -> list:
                 "span": f"{time_s(start)}-{time_s(end)}",
                 "at": f"{fmt_num(CX)} {fmt_num(y)}",
                 "shapes": [
-                    {"group": [{"rect": [round(box_w, 2), box_h], "round": 16}, {"fill": "#03050AD6"}, {"stroke": ACCENT, "width": 1.5, "opacity": 0.45}]}
+                    {"group": [{"rect": [round(box_w, 2), box_h], "round": round(16 * U, 2)}, {"fill": "#03050AD6"}, {"stroke": ACCENT, "width": max(1.2, 1.5 * U), "opacity": 0.45}]}
                 ],
                 "opacity": 0,
                 "anim": base_anim,
@@ -1070,7 +1183,7 @@ def build_captions(captions_path: Path | None) -> list:
                 y,
                 max_width=max_w,
                 stroke="#00000099",
-                stroke_width=2,
+                stroke_width=max(1.0, 2 * U),
                 anim=base_anim,
             )
         )
@@ -1090,6 +1203,8 @@ def main() -> None:
     ap.add_argument("--work", required=True, help="Work folder from the explainer scripts")
     ap.add_argument("--out", required=True, help="Output scene JSON (images go to <dir>/assets)")
     ap.add_argument("--job", default=str(Path(__file__).with_name("job.json")))
+    ap.add_argument("--platform", default=None, help="tiktok, facebook, youtube or instagram (default: job platform)")
+    ap.add_argument("--size", default=None, help="Output size WxH, e.g. 1080x1920, 1080x1350, 1080x1080, 1920x1080 (default: job size)")
     ap.add_argument("--nakkash-root", default=str(Path(__file__).resolve().parent.parent))
     args = ap.parse_args()
 
@@ -1100,6 +1215,11 @@ def main() -> None:
     assets_dir = out_path.parent / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
     job = json.loads(Path(args.job).read_text(encoding="utf-8"))
+
+    size = resolve_size(job, args.size)
+    fps = int(job.get("fps") or 30)
+    platform = (args.platform or job.get("platform") or "tiktok").strip().lower()
+    configure_layout(size, platform, fps, nakkash_root)
 
     # Copy the precomposed scene images.
     scenes_dir = work / "scenes"
@@ -1131,7 +1251,7 @@ def main() -> None:
         layer = {
             "id": f"scene-{scene_id}",
             "comp": scene_id,
-            "at": "540 960",
+            "at": f"{fmt_num(W / 2)} {fmt_num(H / 2)}",
             "span": f"{time_s(start)}-{time_s(start + dur)}",
         }
         if start > 0:
@@ -1146,7 +1266,7 @@ def main() -> None:
     mix = work / "mix.wav"
     if mix.exists():
         shutil.copyfile(mix, assets_dir / "mix.wav")
-        root_layers.append({"id": "mix", "audio": "assets/mix.wav"})
+        root_layers.append({"id": "voice", "audio": "assets/mix.wav"})
 
     scene = {
         "nakkash": 1,

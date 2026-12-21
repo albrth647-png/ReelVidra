@@ -3,7 +3,7 @@
 //!
 //! The command adds a rounded box and a line of text for each cue on top of
 //! the scene's own layers, inside the safe area of a platform (`tiktok`,
-//! `youtube`, `instagram`) or at the centre asked for. Cues are validated
+//! `facebook`, `youtube`, `instagram`) or at the centre asked for. Cues are validated
 //! before anything is written: ends after starts, inside the scene, and at
 //! most 20 characters a second. Layers of an earlier run (ids starting
 //! `caption-`) are replaced.
@@ -30,8 +30,8 @@ pub struct Args {
     pub cues: PathBuf,
     /// The scene file to write; the scene itself when absent.
     pub out: Option<PathBuf>,
-    /// The safe area to stay inside: `tiktok`, `youtube`, `instagram` or
-    /// `none`.
+    /// The safe area to stay inside: `tiktok`, `facebook`, `youtube`,
+    /// `instagram` or `none`.
     pub platform: String,
     /// `base` draws a dark rounded box behind each caption; `plain` draws
     /// the text alone.
@@ -55,41 +55,67 @@ struct Cue {
     text: String,
 }
 
-/// The padding of the safe area, in px.
+/// The padding of the safe area, as fractions of the canvas width/height.
+/// The values match `SAFE_FRACTIONS` in `reelvidra_q20i/build_scene.py`:
+/// 9:16 keeps the measured 1080x1920 margins for every platform, and the
+/// other proportions have their own box.
 struct Safe {
     left: f64,
     right: f64,
     bottom: f64,
 }
 
-/// The padding of `platform`'s safe area on a vertical video.
-fn safe(platform: &str) -> Result<Safe> {
-    match platform {
-        "tiktok" => Ok(Safe {
-            left: 120.0,
-            right: 120.0,
-            bottom: 660.0,
-        }),
-        "youtube" => Ok(Safe {
-            left: 100.0,
-            right: 200.0,
-            bottom: 300.0,
-        }),
-        "instagram" => Ok(Safe {
-            left: 60.0,
-            right: 60.0,
-            bottom: 320.0,
-        }),
-        "none" => Ok(Safe {
-            left: 0.0,
-            right: 0.0,
-            bottom: 0.0,
-        }),
-        other => Err(Diagnostic::new(
-            Kind::Invalid,
-            format!("unknown platform `{other}`; use tiktok, youtube, instagram or none"),
-        )),
+/// The proportion of a canvas size, matched within 2%.
+fn aspect_of(size: [f64; 2]) -> &'static str {
+    let ratio = size[0] / size[1];
+    let close = |a: f64, b: f64| (ratio - a / b).abs() / (a / b) < 0.02;
+    match () {
+        _ if close(4.0, 5.0) => "4:5",
+        _ if close(1.0, 1.0) => "1:1",
+        _ if close(16.0, 9.0) => "16:9",
+        _ => "9:16",
     }
+}
+
+/// The safe fractions of `platform` on `aspect`.
+fn safe(platform: &str, aspect: &str) -> Result<Safe> {
+    let (left, right, bottom) = match platform {
+        "tiktok" => match aspect {
+            "4:5" => (0.06, 0.06, 0.13),
+            "1:1" => (0.06, 0.06, 0.11),
+            "16:9" => (0.075, 0.075, 0.14),
+            _ => (120.0 / 1080.0, 120.0 / 1080.0, 660.0 / 1920.0),
+        },
+        "facebook" => match aspect {
+            "4:5" => (0.055, 0.055, 0.13),
+            "1:1" => (0.055, 0.055, 0.11),
+            "16:9" => (0.06, 0.06, 0.13),
+            _ => (65.0 / 1080.0, 65.0 / 1080.0, 672.0 / 1920.0),
+        },
+        "youtube" => match aspect {
+            "4:5" => (0.055, 0.075, 0.09),
+            "1:1" => (0.055, 0.07, 0.08),
+            "16:9" => (0.06, 0.06, 0.10),
+            _ => (100.0 / 1080.0, 200.0 / 1080.0, 300.0 / 1920.0),
+        },
+        "instagram" => match aspect {
+            "4:5" | "1:1" => (0.05, 0.05, if aspect == "4:5" { 0.09 } else { 0.08 }),
+            "16:9" => (0.06, 0.06, 0.10),
+            _ => (60.0 / 1080.0, 60.0 / 1080.0, 320.0 / 1920.0),
+        },
+        "none" => (0.0, 0.0, 0.0),
+        other => {
+            return Err(Diagnostic::new(
+                Kind::Invalid,
+                format!("unknown platform `{other}`; use tiktok, facebook, youtube, instagram or none"),
+            ));
+        }
+    };
+    Ok(Safe {
+        left,
+        right,
+        bottom,
+    })
 }
 
 /// The scene's width and height, in px.
@@ -382,7 +408,8 @@ fn layers(
     size: [f64; 2],
     fps: f64,
 ) -> Result<Vec<Json>> {
-    let safe = safe(&args.platform)?;
+    let aspect = aspect_of(size);
+    let safe = safe(&args.platform, aspect)?;
     let boxed = match args.style.as_str() {
         "base" => true,
         "plain" => false,
@@ -394,17 +421,20 @@ fn layers(
         }
     };
     let [width, height] = size;
-    let max_w = width - safe.left - safe.right - 64.0;
+    // The safe margins are fractions of the canvas, so 720p, 1440p and 4K
+    // keep the captions in the same place for every proportion.
+    let left = safe.left * width;
+    let right = safe.right * width;
+    let bottom = safe.bottom * height;
+    let max_w = width - left - right - 64.0;
     if max_w <= 40.0 {
         return Err(Diagnostic::new(
             Kind::Invalid,
             "the safe area is too narrow for captions",
         ));
     }
-    let cx = args
-        .x
-        .unwrap_or(safe.left + (width - safe.left - safe.right) / 2.0);
-    let cy = args.y.unwrap_or(height - safe.bottom - 52.0 - 40.0);
+    let cx = args.x.unwrap_or(left + (width - left - right) / 2.0);
+    let cy = args.y.unwrap_or(height - bottom - 52.0 - 40.0);
     let pad_x = 28.0_f64;
     let pad_y = 14.0_f64;
     let weight = 700;
@@ -463,6 +493,7 @@ fn layers(
             "at": at,
             "opacity": 0,
             "anim": anim,
+            "check": {"text_hold": "intended", "overlap": "intended"}
         }));
     }
     Ok(out)

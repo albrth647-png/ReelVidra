@@ -42,9 +42,10 @@
   "duration": 20,
   "fps": 30,
   "size": [1080, 1920],
+  "aspect": "9:16",
+  "resolution": "1080p",
   "music": "editorial_pulse",
   "platform": "tiktok",
-  "aspect": "9:16",
   "events": [
     { "t": 0.4, "sfx": "whoosh", "gain": 0.5 },
     { "t": 2.2, "sfx": "pop", "gain": 0.45 },

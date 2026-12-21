@@ -1451,6 +1451,46 @@ fn captions_add_a_box_and_a_line_per_cue_inside_the_safe_area() {
 }
 
 #[test]
+fn captions_use_the_facebook_safe_area_and_scale_with_resolution() {
+    let dir = scratch("captions-facebook");
+    let scene = dir.join("scene.json");
+    fs::write(
+        &scene,
+        r##"{"nakkash":1,"size":"1080x1920","fps":30,"dur":"2s","layers":[
+          {"id":"bg","rect":"1080x1920","fill":"#000000"}]}"##,
+    )
+    .unwrap();
+    let cues = dir.join("cues.json");
+    fs::write(
+        &cues,
+        r##"{"cues":[{"start":0.0,"end":2.0,"text":"Hola marca"}]}"##,
+    )
+    .unwrap();
+    let path = scene.to_str().expect("utf-8 path");
+    let cues_path = cues.to_str().expect("utf-8 path");
+    let run = nakkash(&["captions", path, "--cues", cues_path, "--platform", "facebook"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    let written: serde_json::Value = serde_json::from_str(&fs::read_to_string(&scene).unwrap()).unwrap();
+    // Facebook on 1080x1920: 1920 - 672 - 92 = 1156.
+    assert_eq!(written["layers"][1]["at"], "540 1156");
+
+    // The same margins scale to a 720p scene (720x1280).
+    let small = dir.join("small.json");
+    fs::write(
+        &small,
+        r##"{"nakkash":1,"size":"720x1280","fps":30,"dur":"2s","layers":[
+          {"id":"bg","rect":"720x1280","fill":"#000000"}]}"##,
+    )
+    .unwrap();
+    let small_path = small.to_str().expect("utf-8 path");
+    let run = nakkash(&["captions", small_path, "--cues", cues_path, "--platform", "facebook"]);
+    assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
+    let written: serde_json::Value = serde_json::from_str(&fs::read_to_string(&small).unwrap()).unwrap();
+    // 1280 - 672*(1280/1920) - 92 = 740; cx = 360.
+    assert_eq!(written["layers"][1]["at"], "360 740");
+}
+
+#[test]
 fn product_validate_ok() {
     let dir = scratch("product_ok");
     let job = dir.join("job.json");

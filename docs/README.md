@@ -29,6 +29,7 @@ Read these in order. Each one takes about five minutes.
 
 Reference:
 
+- [Product video templates](temples/README.md): 10 product video templates for TikTok, Facebook and YouTube, the SaaS seller flow, and one guide per niche.
 - [Getting started](guide/getting-started.md): why nakkash, use cases, and every command with an example.
 - [Illustration features](design/illustration-features.md): lights, spheres, extruded solids, grain, inner shadow, repeating tracks and motion along a path, and the order they ship in.
 - [Compatibility](compatibility.md): which project and footage formats nakkash reads today, and what is planned.

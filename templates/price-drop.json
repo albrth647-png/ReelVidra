@@ -1,0 +1,31 @@
+{
+  "name": "price-drop",
+  "title": "La Revelación de Precio",
+  "niche": "gadgets",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [18],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "producto_foto": {"type": "image", "role": "image", "brief": "producto solo, fondo neutro, min 1080px"},
+    "foto_feature_1": {"type": "image", "role": "image", "brief": "feature 1 en accion, min 720px"},
+    "foto_feature_2": {"type": "image", "role": "image", "brief": "feature 2 en accion, min 720px"},
+    "feature_1": {"type": "text", "role": "body", "brief": "3-6 palabras, tono ironico"},
+    "feature_2": {"type": "text", "role": "body", "brief": "3-6 palabras, tono ironico"},
+    "precio": {"type": "text", "role": "price", "brief": "formato $XX.XX"},
+    "cta": {"type": "text", "role": "cta", "brief": "4-8 palabras con urgencia"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "hook", "start": 0.0, "end": 3.0, "visual": "image_full", "image": "producto_foto", "literal": "Esto es un anuncio.", "role": "title"},
+    {"id": "feature1", "start": 3.0, "end": 6.0, "visual": "image_full", "image": "foto_feature_1", "text": "feature_1", "role": "body"},
+    {"id": "feature2", "start": 6.0, "end": 9.0, "visual": "image_full", "image": "foto_feature_2", "text": "feature_2", "role": "body"},
+    {"id": "transicion", "start": 9.0, "end": 11.0, "visual": "text_card", "literal": "Y cuesta menos de lo que piensas."},
+    {"id": "price", "start": 11.0, "end": 14.0, "visual": "price", "price": "precio"},
+    {"id": "broma", "start": 14.0, "end": 16.0, "visual": "text_card", "literal": "No, no es broma."},
+    {"id": "cta", "start": 16.0, "end": 18.0, "visual": "cta", "text": "cta"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 2, "hook_motion_within_seconds": 2.0}
+}

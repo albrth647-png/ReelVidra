@@ -4,6 +4,7 @@
   "engine": "nakkash",
   "platforms": {
     "tiktok": { "left": 120, "right": 120, "top": 240, "bottom": 660, "width": 1080, "height": 1920 },
+    "facebook": { "left": 65, "right": 65, "top": 269, "bottom": 672, "width": 1080, "height": 1920 },
     "youtube": { "left": 100, "right": 200, "top": 250, "bottom": 300, "width": 1080, "height": 1920 },
     "instagram": { "left": 60, "right": 60, "top": 108, "bottom": 320, "width": 1080, "height": 1920 }
   },
@@ -60,5 +61,3 @@
     "hook_motion_within_seconds": 2.0
   }
 }
-RUST
-echo done

@@ -5,6 +5,39 @@ name: Render ReelVidra Q20i (nakkash)
 # detail/cta, captions, audio). Parallel work runs as separate jobs.
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: "Plataforma destino (zona segura)"
+        required: false
+        default: "tiktok"
+        type: choice
+        options:
+          - tiktok
+          - facebook
+          - youtube
+      size:
+        description: "Proporcion y resolucion (ancho x alto); auto usa aspect/resolution del job"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - "auto"
+          - "720x1280"
+          - "1080x1920"
+          - "1440x2560"
+          - "2160x3840"
+          - "720x900"
+          - "1080x1350"
+          - "1440x1800"
+          - "2160x2700"
+          - "720x720"
+          - "1080x1080"
+          - "1440x1440"
+          - "2160x2160"
+          - "1280x720"
+          - "1920x1080"
+          - "2560x1440"
+          - "3840x2160"
 
 permissions:
   contents: read
@@ -77,14 +110,27 @@ jobs:
           mkdir -p work/scenes
           python3 - <<'PY'
           from PIL import Image
+          import json
+          import sys
           import urllib.request
+          sys.path.insert(0, "reelvidra_q20i")
+          import build_scene as bs
           url = "https://raw.githubusercontent.com/albrth647-png/my-explainer-video/main/test_autonomo/photos/q20i-hero.jpg"
           urllib.request.urlretrieve(url, "work/hero.jpg")
           img = Image.open("work/hero.jpg").convert("RGB")
-          img = img.resize((1080, 1920))
+          job = json.load(open("reelvidra_q20i/job.json", encoding="utf-8"))
+          raw = "${{ inputs.size }}".strip().lower()
+          W, H = bs.resolve_size(job, None if raw in ("", "auto") else raw)
+          print(f"requested size: {W}x{H}")
+          iw, ih = img.size
+          k = max(W / iw, H / ih)
+          scaled = img.resize((max(W, int(round(iw * k))), max(H, int(round(ih * k)))), Image.Resampling.LANCZOS)
+          left = (scaled.width - W) // 2
+          top = (scaled.height - H) // 2
+          img = scaled.crop((left, top, left + W, top + H))
           for name in ("hero", "zoom", "lifestyle", "detail"):
               img.save(f"work/scenes/scene-{name}.png")
-          print("scene images written")
+          print(f"scene images written at {W}x{H}")
           PY
       - name: Upload scene images
         uses: actions/upload-artifact@v4
@@ -128,17 +174,18 @@ jobs:
         run: cp work/voice.wav work/mix.wav
       - name: Build scene (build_scene.py)
         run: |
-          python3 reelvidra_q20i/build_scene.py \
-            --work work \
-            --out build/scene.json \
-            --job reelvidra_q20i/job.json \
-            --nakkash-root "$PWD"
+          SIZE="${{ inputs.size }}"
+          ARGS=(--work work --out build/scene.json --job reelvidra_q20i/job.json --platform "${{ inputs.platform }}" --nakkash-root "$PWD")
+          if [ -n "$SIZE" ] && [ "$SIZE" != "auto" ]; then ARGS+=(--size "$SIZE"); fi
+          python3 reelvidra_q20i/build_scene.py "${ARGS[@]}"
       - name: Add captions (nakkash)
         run: |
           nakkash captions build/scene.json \
             --cues work/captions.srt \
-            --platform tiktok \
-            --max-cps 22
+            --platform "${{ inputs.platform }}" \
+            --max-cps 24
+      - name: Check scene (nakkash check --strict)
+        run: nakkash check build/scene.json --strict
       - name: Render video (H.264 + AAC in Rust)
         run: |
           mkdir -p out

@@ -1,0 +1,35 @@
+{
+  "name": "spec-scoreboard",
+  "title": "El Marcador",
+  "niche": "gadgets",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [18],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "producto_foto": {"type": "image", "role": "image", "brief": "producto solo, fondo neutro, min 1080px"},
+    "categoria_1": {"type": "text", "role": "label", "brief": "1-2 palabras"},
+    "categoria_2": {"type": "text", "role": "label", "brief": "1-2 palabras"},
+    "categoria_3": {"type": "text", "role": "label", "brief": "1-2 palabras"},
+    "puntaje_1": {"type": "number", "role": "number", "brief": "nota 0-10 con un decimal"},
+    "puntaje_2": {"type": "number", "role": "number", "brief": "nota 0-10 con un decimal"},
+    "puntaje_3": {"type": "number", "role": "number", "brief": "nota 0-10 con un decimal"},
+    "puntaje_total": {"type": "number", "role": "number", "brief": "nota final 0-10"},
+    "hook": {"type": "text", "role": "title", "brief": "2-5 palabras"},
+    "veredicto": {"type": "text", "role": "body", "brief": "3-5 palabras"},
+    "precio": {"type": "text", "role": "price", "brief": "formato $XX.XX"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "hook", "start": 0.0, "end": 3.0, "visual": "image_full", "image": "producto_foto", "text": "hook", "role": "title"},
+    {"id": "cat1", "start": 3.0, "end": 6.0, "visual": "score", "text": "categoria_1", "number": "puntaje_1"},
+    {"id": "cat2", "start": 6.0, "end": 9.0, "visual": "score", "text": "categoria_2", "number": "puntaje_2"},
+    {"id": "cat3", "start": 9.0, "end": 12.0, "visual": "score", "text": "categoria_3", "number": "puntaje_3"},
+    {"id": "total", "start": 12.0, "end": 15.0, "visual": "score_total", "number": "puntaje_total", "sub": "veredicto"},
+    {"id": "price_cta", "start": 15.0, "end": 18.0, "visual": "price_cta", "price": "precio", "text": "cta"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 3, "hook_motion_within_seconds": 2.0}
+}

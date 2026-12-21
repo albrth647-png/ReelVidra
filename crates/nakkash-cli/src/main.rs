@@ -141,7 +141,7 @@ enum Command {
         /// The scene file to write; the scene itself by default.
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
-        /// The safe area to stay inside: `tiktok`, `youtube`, `instagram` or `none`.
+        /// The safe area to stay inside: `tiktok`, `facebook`, `youtube`, `instagram` or `none`.
         #[arg(long, value_name = "NAME", default_value = "tiktok")]
         platform: String,
         /// `base` draws a dark rounded box behind each caption; `plain` draws the text alone.

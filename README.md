@@ -11,7 +11,7 @@ Describe a video as a small scene file. nakkash checks it, edits it and renders 
 - **Native rendering.** Float-precision compositing, true motion blur, H.264/HEVC/ProRes/AV1 straight out.
 - **Existing work comes in.** `.aep` projects and `.mogrt` templates import as scenes ([compatibility](docs/compatibility.md)).
 
-**Status:** early development; build from source. The project was called motion until 2026-11-17 ([why nakkash](docs/design/decisions/D073-the-project-is-named-nakkash.md)).
+**Status:** early development; build from source or download the precompiled Linux binary (`v0.1.0` in GitHub Releases). The project was called motion until 2026-11-17 ([why nakkash](docs/design/decisions/D073-the-project-is-named-nakkash.md)).
 
 ## Showcase
 
@@ -25,6 +25,15 @@ Every frame below is rendered by nakkash from a scene file in this repository.
 | Kinetic type | Shapes | Camera and depth |
 
 More: [showcase](examples/showcase/README.md) · [advanced examples](examples/advanced/README.md) · [examples](examples/README.md)
+
+## ReelVidra product video pipeline
+
+nakkash is the render engine behind ReelVidra, a SaaS that makes product videos for TikTok Shop, Facebook and YouTube. This repository also holds the product job, the render workflow and the template catalog:
+
+- [Product video templates](docs/temples/README.md): 10 templates for the SaaS panel, the seller flow (choose template, fill slots, generate) and one guide per niche: [skincare](docs/temples/skincare.md), [cocina](docs/temples/cocina.md), [hogar](docs/temples/hogar.md), [gadgets](docs/temples/gadgets.md), [moda](docs/temples/moda.md) and [herramientas](docs/temples/herramientas.md).
+- [Q20i job](reelvidra_q20i/README.md): product job, scene builder and manual workflow.
+- [render-reelvidra-video.yml](.github/workflows/render-reelvidra-video.yml): `voice`, `codec` and `assets` jobs in parallel, then `render` (needs all three). Artifact: `out/video.mp4`.
+- No explainer-video in the render path: voice with `edge-tts`, scene images with `build_scene.py` + Pillow, captions and audio natively in nakkash.
 
 ## Try it
 
@@ -41,6 +50,7 @@ The first build compiles the workspace once. Then open the scene, change a word 
 - [For agents](docs/guide/for-agents.md): install the agent skills with `nakkash skill install` (scenes, templates, and [gradient backgrounds](skills/nakkash-gradient-bg/SKILL.md)), then the loop an agent follows.
 - [Writing a video from scratch](docs/guide/from-scratch.md): the guide for agents.
 - [Filling a template](docs/guide/fill-a-template.md): how an agent makes a variant of a template from its brief and an instance.
+- [Product video templates](docs/temples/README.md): 10 templates and niche guides for the ReelVidra SaaS.
 - [Compatibility](docs/compatibility.md): `.aep`, `.mogrt`, vector footage, what is planned.
 - [All documentation](docs/README.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 

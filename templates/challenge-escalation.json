@@ -1,0 +1,36 @@
+{
+  "name": "challenge-escalation",
+  "title": "El Desafío en 3 Niveles",
+  "niche": "cocina",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [20],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "foto_nivel_1": {"type": "image", "role": "image", "brief": "reto facil, min 720px"},
+    "foto_nivel_2": {"type": "image", "role": "image", "brief": "reto medio, min 720px"},
+    "foto_nivel_3": {"type": "image", "role": "image", "brief": "reto dificil, min 720px"},
+    "foto_resultado_1": {"type": "image", "role": "image", "brief": "resultado del reto 1, min 720px"},
+    "foto_resultado_2": {"type": "image", "role": "image", "brief": "resultado del reto 2, min 720px"},
+    "texto_nivel_1": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "texto_nivel_2": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "texto_nivel_3": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "objecion": {"type": "text", "role": "body", "brief": "duda comun, 5-8 palabras"},
+    "respuesta": {"type": "text", "role": "body", "brief": "respuesta directa, 3-6 palabras"},
+    "signoff": {"type": "text", "role": "title", "brief": "cierre, 2-4 palabras"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "hook", "start": 0.0, "end": 3.0, "visual": "image_full", "image": "foto_nivel_1", "text": "texto_nivel_1", "role": "label", "badge": "?"},
+    {"id": "nivel1", "start": 3.0, "end": 6.0, "visual": "image_full", "image": "foto_resultado_1", "text": "texto_nivel_1", "role": "body", "badge": "\u2713"},
+    {"id": "nivel2", "start": 6.0, "end": 10.0, "visual": "image_full", "image": "foto_nivel_2", "text": "texto_nivel_2", "role": "label"},
+    {"id": "nivel2r", "start": 10.0, "end": 13.0, "visual": "image_full", "image": "foto_resultado_2", "text": "texto_nivel_2", "role": "body", "badge": "\u2713"},
+    {"id": "nivel3", "start": 13.0, "end": 16.0, "visual": "image_full", "image": "foto_nivel_3", "text": "texto_nivel_3", "role": "label"},
+    {"id": "objecion", "start": 16.0, "end": 18.0, "visual": "text_card", "text": "objecion", "sub": "respuesta"},
+    {"id": "signoff", "start": 18.0, "end": 20.0, "visual": "cta", "text": "cta", "sub": "signoff"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 3, "hook_motion_within_seconds": 2.0}
+}

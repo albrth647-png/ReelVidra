@@ -1,0 +1,35 @@
+{
+  "name": "value-scale",
+  "title": "La Báscula",
+  "niche": "cocina",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [18],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "precio": {"type": "text", "role": "price", "brief": "formato $XX.XX"},
+    "foto_producto": {"type": "image", "role": "image", "brief": "producto solo, fondo neutro, min 1080px"},
+    "foto_item_2": {"type": "image", "role": "image", "brief": "extra 1, min 720px"},
+    "foto_item_3": {"type": "image", "role": "image", "brief": "extra 2, min 720px"},
+    "foto_item_4": {"type": "image", "role": "image", "brief": "extra 3, min 720px"},
+    "texto_item_1": {"type": "text", "role": "label", "brief": "1-3 palabras"},
+    "texto_item_2": {"type": "text", "role": "label", "brief": "1-3 palabras"},
+    "texto_item_3": {"type": "text", "role": "label", "brief": "1-3 palabras"},
+    "texto_item_4": {"type": "text", "role": "label", "brief": "1-3 palabras"},
+    "hook": {"type": "text", "role": "title", "brief": "2-5 palabras"},
+    "veredicto": {"type": "text", "role": "body", "brief": "3-5 palabras"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "hook", "start": 0.0, "end": 3.0, "visual": "image_full", "image": "foto_producto", "text": "hook", "role": "title", "price_left": "precio"},
+    {"id": "producto", "start": 3.0, "end": 6.0, "visual": "image_full", "image": "foto_producto", "text": "texto_item_1", "role": "label"},
+    {"id": "extra1", "start": 6.0, "end": 9.0, "visual": "image_full", "image": "foto_item_2", "text": "texto_item_2", "role": "label"},
+    {"id": "extra2", "start": 9.0, "end": 12.0, "visual": "image_full", "image": "foto_item_3", "text": "texto_item_3", "role": "label"},
+    {"id": "extra3", "start": 12.0, "end": 15.0, "visual": "image_full", "image": "foto_item_4", "text": "texto_item_4", "role": "label"},
+    {"id": "veredicto_cta", "start": 15.0, "end": 18.0, "visual": "cta", "text": "cta", "sub": "veredicto"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 3, "hook_motion_within_seconds": 2.0}
+}

@@ -1,0 +1,34 @@
+{
+  "name": "blueprint-cutaway",
+  "title": "La Radiografía",
+  "niche": "gadgets",
+  "version": 1,
+  "engine": "nakkash",
+  "durations": [18],
+  "fps": 30,
+  "platforms": ["tiktok", "facebook", "youtube"],
+  "slots": {
+    "producto_foto": {"type": "image", "role": "image", "brief": "producto completo, fondo neutro, min 1080px"},
+    "foto_parte_1": {"type": "image", "role": "image", "brief": "close-up de la parte 1, min 720px"},
+    "foto_parte_2": {"type": "image", "role": "image", "brief": "close-up de la parte 2, min 720px"},
+    "foto_parte_3": {"type": "image", "role": "image", "brief": "close-up de la parte 3, min 720px"},
+    "label_parte_1": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "label_parte_2": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "label_parte_3": {"type": "text", "role": "label", "brief": "2-4 palabras"},
+    "hook": {"type": "text", "role": "title", "brief": "3-6 palabras"},
+    "cierre": {"type": "text", "role": "body", "brief": "3-6 palabras"},
+    "precio": {"type": "text", "role": "price", "brief": "formato $XX.XX"},
+    "cta": {"type": "text", "role": "cta", "brief": "2-4 palabras"},
+    "accent": {"type": "color", "role": "accent", "brief": "color de acento", "default": "#22D3EE"},
+    "background": {"type": "color", "role": "background", "brief": "color oscuro", "default": "#0B1020"}
+  },
+  "beats": [
+    {"id": "silueta", "start": 0.0, "end": 3.0, "visual": "image_full", "image": "producto_foto", "text": "hook", "role": "title"},
+    {"id": "parte1", "start": 3.0, "end": 6.0, "visual": "image_full", "image": "foto_parte_1", "text": "label_parte_1", "role": "label"},
+    {"id": "parte2", "start": 6.0, "end": 9.0, "visual": "image_full", "image": "foto_parte_2", "text": "label_parte_2", "role": "label"},
+    {"id": "parte3", "start": 9.0, "end": 12.0, "visual": "image_full", "image": "foto_parte_3", "text": "label_parte_3", "role": "label"},
+    {"id": "ensamble", "start": 12.0, "end": 15.0, "visual": "image_full", "image": "producto_foto", "text": "cierre", "role": "body"},
+    {"id": "price_cta", "start": 15.0, "end": 18.0, "visual": "price_cta", "price": "precio", "text": "cta"}
+  ],
+  "qc": {"min_nonblack_pixels_pct": 5, "min_scene_changes": 3, "hook_motion_within_seconds": 2.0}
+}

@@ -1,0 +1,35 @@
+name: Check ReelVidra layouts and templates (nakkash)
+
+# Builds the Q20i scene for every resolution size and one instance of each
+# product template for the four proportions on TikTok, Facebook and YouTube.
+# Each scene must pass `nakkash check --strict`, and a sample frame is
+# rendered per proportion and per template.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-layouts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download nakkash binary
+        run: |
+          curl -sL https://github.com/albrth647-png/ReelVidra/releases/download/v0.1.0/nakkash-linux-x64.tar.gz -o nakkash.tar.gz
+          tar -xzf nakkash.tar.gz
+          chmod +x nakkash
+          sudo mv nakkash /usr/local/bin/nakkash
+      - name: Install pillow
+        run: python3 -m pip install --quiet pillow
+      - name: Build, check and render samples
+        run: python3 reelvidra_q20i/verify_layouts.py --nakkash "$(command -v nakkash)" --out verify
+      - name: Upload sample frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-check-frames
+          if-no-files-found: warn
+          path: verify/frames
