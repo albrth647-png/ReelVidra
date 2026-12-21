@@ -197,6 +197,8 @@ def visual_image_full(beat: dict, slots: dict, values: dict, assets: dict, dur: 
                     bs.CX,
                     bs.ly(1 - 120 / 1020),
                     max_width=bs.SAFE_W * 0.86,
+                    stroke="#000000",
+                    stroke_width=max(4.0 * U, 4.0),
                     fx=[bs.ds(0, 8, 0.6)],
                     anim=ANIM_IN,
                 )
