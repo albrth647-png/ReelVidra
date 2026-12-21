@@ -299,6 +299,48 @@ jobs:
             --codec h264 \
             --video-quality web \
             --lufs=-14
+      - name: Install rclone
+        if: success() && inputs.video_id != ''
+        run: |
+          curl -fsSL https://rclone.org/install.sh | sudo bash
+          rclone version | head -1
+      - name: Upload rendered video to Google Drive
+        if: success() && inputs.video_id != ''
+        env:
+          RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rclone
+          printf '%s' "$RCLONE_CONFIG" > /tmp/rclone/rclone.conf
+          chmod 600 /tmp/rclone/rclone.conf
+          rclone copy out/video.mp4 "gdrive:reelvidra-videos/${VIDEO_ID}" --config /tmp/rclone/rclone.conf --drive-chunk-size 64M
+          FILE_ID=$(rclone lsjson "gdrive:reelvidra-videos/${VIDEO_ID}" --config /tmp/rclone/rclone.conf | python3 -c "import sys,json; d=json.load(sys.stdin); print([f['ID'] for f in d if f['Name']=='video.mp4'][-1])")
+          echo "https://drive.google.com/file/d/${FILE_ID}/view" > work/drive_link.txt
+          echo "Uploaded to Drive: ${FILE_ID}"
+      - name: Notify worker /complete
+        if: always() && inputs.video_id != ''
+        env:
+          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          VIDEO_ID: ${{ inputs.video_id }}
+        run: |
+          set +e
+          if [ -f work/drive_link.txt ]; then
+            DL=$(cat work/drive_link.txt)
+            STATUS=done
+          else
+            DL=""
+            STATUS=failed
+          fi
+          if [ "$STATUS" = "done" ]; then
+            BODY=$(python3 -c "import json,sys; print(json.dumps({'status':'done','drive_url':sys.argv[1]}))" "$DL")
+          else
+            BODY='{"status":"failed","error_message":"render_failed"}'
+          fi
+          curl -sS -X POST "https://gat.relvidra.workers.dev/api/videos/${VIDEO_ID}/complete" \
+            -H "Authorization: Bearer ${WORKER_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$BODY" || true
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
