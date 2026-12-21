@@ -44,12 +44,12 @@ def run(cmd: list[str], root: Path) -> None:
 
 
 def make_image(path: Path, size: tuple[int, int], color: tuple[int, int, int]) -> None:
-    """Dark sample image so white text keeps its contrast on every layer."""
+    """Bright sample image so white text must survive real photos."""
     W, H = size
     img = Image.new("RGB", (W, H), color)
     draw = ImageDraw.Draw(img)
-    top = tuple(min(90, max(12, c)) for c in color)
-    bottom = tuple(max(8, c - 18) for c in top)
+    top = tuple(min(245, max(180, c)) for c in color)
+    bottom = tuple(max(150, c - 36) for c in top)
     draw.rectangle((0, 0, W, H // 2), fill=top)
     draw.rectangle((0, H // 2, W, H), fill=bottom)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -162,7 +162,7 @@ def main() -> None:
                 continue
             img = work / f"slot-{sid}.png"
             if meta.get("type") == "image":
-                make_image(img, (1080, 1920), (22 + len(sid) * 5 % 40, 48 + len(sid) * 3 % 30, 74))
+                make_image(img, (1080, 1920), (205 + len(sid) * 5 % 40, 215 + len(sid) * 3 % 30, 228))
             slots[sid] = sample_value(sid, meta, img)
         instance = out / "instances" / f"{slug}.json"
         instance.parent.mkdir(parents=True, exist_ok=True)

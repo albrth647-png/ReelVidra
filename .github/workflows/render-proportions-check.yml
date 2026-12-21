@@ -11,14 +11,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: layout-check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check-layouts:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Download nakkash binary
         run: |
-          curl -sL https://github.com/albrth647-png/ReelVidra/releases/download/v0.1.1/nakkash-linux-x64.tar.gz -o nakkash.tar.gz
+          curl -fsSL https://github.com/albrth647-png/ReelVidra/releases/download/v0.1.1/nakkash-linux-x64.tar.gz -o nakkash.tar.gz
+          echo "9ce801c66abd160cdf8f7c2c4cada80659afd9a373b3f4dbe0e2eb9c7fd027bc  nakkash.tar.gz" | sha256sum -c -
           tar -xzf nakkash.tar.gz
           chmod +x nakkash
           sudo mv nakkash /usr/local/bin/nakkash

@@ -107,7 +107,9 @@ fn safe(platform: &str, aspect: &str) -> Result<Safe> {
         other => {
             return Err(Diagnostic::new(
                 Kind::Invalid,
-                format!("unknown platform `{other}`; use tiktok, facebook, youtube, instagram or none"),
+                format!(
+                    "unknown platform `{other}`; use tiktok, facebook, youtube, instagram or none"
+                ),
             ));
         }
     };

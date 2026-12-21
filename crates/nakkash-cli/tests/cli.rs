@@ -662,7 +662,8 @@ fn render_to_an_mp4_file_writes_a_video() {
     // fetch` keeps), else AV1.
     let out_str = stdout(&run);
     assert!(
-        out_str.starts_with(&format!("6 frames written to {file} (")) && out_str.ends_with("web, 160x90, 30 fps, 0.2 s)\n"),
+        out_str.starts_with(&format!("6 frames written to {file} ("))
+            && out_str.ends_with("web, 160x90, 30 fps, 0.2 s)\n"),
         "unexpected output: {out_str}"
     );
     let bytes = fs::read(&out).expect("read the video");
@@ -1468,9 +1469,17 @@ fn captions_use_the_facebook_safe_area_and_scale_with_resolution() {
     .unwrap();
     let path = scene.to_str().expect("utf-8 path");
     let cues_path = cues.to_str().expect("utf-8 path");
-    let run = nakkash(&["captions", path, "--cues", cues_path, "--platform", "facebook"]);
+    let run = nakkash(&[
+        "captions",
+        path,
+        "--cues",
+        cues_path,
+        "--platform",
+        "facebook",
+    ]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
-    let written: serde_json::Value = serde_json::from_str(&fs::read_to_string(&scene).unwrap()).unwrap();
+    let written: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&scene).unwrap()).unwrap();
     // Facebook on 1080x1920: 1920 - 672 - 92 = 1156.
     assert_eq!(written["layers"][1]["at"], "540 1156");
 
@@ -1483,9 +1492,17 @@ fn captions_use_the_facebook_safe_area_and_scale_with_resolution() {
     )
     .unwrap();
     let small_path = small.to_str().expect("utf-8 path");
-    let run = nakkash(&["captions", small_path, "--cues", cues_path, "--platform", "facebook"]);
+    let run = nakkash(&[
+        "captions",
+        small_path,
+        "--cues",
+        cues_path,
+        "--platform",
+        "facebook",
+    ]);
     assert_eq!(run.status.code(), Some(0), "{}", stderr(&run));
-    let written: serde_json::Value = serde_json::from_str(&fs::read_to_string(&small).unwrap()).unwrap();
+    let written: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&small).unwrap()).unwrap();
     // 1280 - 672*(1280/1920) - 92 = 740; cx = 360.
     assert_eq!(written["layers"][1]["at"], "360 740");
 }

@@ -47,6 +47,7 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::Write;
 use std::num::NonZero;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -485,8 +486,9 @@ fn start_job(job: Job, sender: &mpsc::Sender<Exit>, finish: &Finish) -> Result<C
         .envs(job.env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
         .stdout(log)
-        .stderr(err)
-        .process_group(0);
+        .stderr(err);
+    #[cfg(unix)]
+    command.process_group(0);
     for name in &job.unset {
         command.env_remove(name);
     }

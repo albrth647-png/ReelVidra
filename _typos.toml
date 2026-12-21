@@ -7,6 +7,8 @@ extend-exclude = [
   "vendor/",
   "examples/instance/promo-de.json",
   "reelvidra_q20i/",
+  "docs/temples/",
+  "templates/",
   ".github/workflows/render-reelvidra-video.yml",
 ]
 

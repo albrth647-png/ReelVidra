@@ -48,6 +48,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::num::NonZero;
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -576,12 +577,15 @@ fn run_limited(
     let out = File::create(log).map_err(|e| Diagnostic::io("create", log, &e))?;
     let err = (out.try_clone()).map_err(|e| Diagnostic::io("open", log, &e))?;
     let started = Instant::now();
-    let mut child = Command::new(bin)
+    let mut command = Command::new(bin);
+    command
         .args(argv)
         .stdin(Stdio::null())
         .stdout(out)
-        .stderr(err)
-        .process_group(0)
+        .stderr(err);
+    #[cfg(unix)]
+    command.process_group(0);
+    let mut child = command
         .spawn()
         .map_err(|e| Diagnostic::io("start", bin, &e))?;
     let group = child.id();

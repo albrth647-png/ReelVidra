@@ -23,6 +23,7 @@
 //!   name the build (the recipe's `same_env`) are given one value.
 
 use std::ffi::{OsStr, OsString};
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, ExitCode};
@@ -158,12 +159,33 @@ pub fn run() -> ExitCode {
             command.env(name, SAME);
         }
     }
-    let error = command.exec();
-    eprintln!(
-        "nakkash-eval: cannot run the compiler {}: {error}",
-        Path::new(&compiler).display()
-    );
-    ExitCode::from(2)
+    #[cfg(unix)]
+    {
+        let error = command.exec();
+        eprintln!(
+            "nakkash-eval: cannot run the compiler {}: {error}",
+            Path::new(&compiler).display()
+        );
+        ExitCode::from(2)
+    }
+    #[cfg(not(unix))]
+    {
+        match command.status() {
+            Ok(status) => ExitCode::from(
+                status
+                    .code()
+                    .and_then(|code| u8::try_from(code).ok())
+                    .unwrap_or(2),
+            ),
+            Err(error) => {
+                eprintln!(
+                    "nakkash-eval: cannot run the compiler {}: {error}",
+                    Path::new(&compiler).display()
+                );
+                ExitCode::from(2)
+            }
+        }
+    }
 }
 
 #[cfg(test)]
