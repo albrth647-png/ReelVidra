@@ -732,7 +732,7 @@ def build_detail(job: dict, dur: float) -> list:
             ft_size,
             900,
             "#FFFFFF",
-            card_x + 34 * U,
+            card_x + 34 * U + fit_size(title, ft_size, 900, inner_w)[1] / 2.0,
             card_y + card_h * (66 / 230),
             max_width=inner_w,
             align="left",
@@ -749,7 +749,7 @@ def build_detail(job: dict, dur: float) -> list:
             fd_size,
             600,
             "#FFFFFFC7",
-            card_x + 34 * U,
+            card_x + 34 * U + fit_size(detail, fd_size, 600, inner_w)[1] / 2.0,
             card_y + card_h * (134 / 230),
             max_width=inner_w,
             align="left",
@@ -946,6 +946,7 @@ def build_cta(job: dict, dur: float) -> list:
                 card_cx,
                 cmp_y,
                 max_width=card_w * 0.6,
+                check={"contrast": "intended"},
                 anim={
                     "opacity": "0 -> 1 @0.55s-1.3s out-expo",
                     "y": f"rest+{fmt_num(46 * U)} -> rest @0.12s-0.9s out-expo",
@@ -1023,6 +1024,8 @@ def build_cta(job: dict, dur: float) -> list:
         }
     )
     cta_x = start_x + icon_size + gap_px
+    cta_fit, _ = fit_size(cta_text, cta_size, 900, btn_w * 0.72)
+    cta_eff_w = measure(cta_text, cta_fit, 900)
     layers.append(
         text_layer(
             "btn-text",
@@ -1030,7 +1033,7 @@ def build_cta(job: dict, dur: float) -> list:
             cta_size,
             900,
             "#041018",
-            cta_x,
+            cta_x + cta_eff_w / 2.0,
             2.0,
             max_width=btn_w * 0.72,
             align="left",
