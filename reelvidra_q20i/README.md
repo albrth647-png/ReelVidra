@@ -1,6 +1,6 @@
 # Video Soundcore Q20i con el motor nakkash
 
-Esta carpeta reproduce el video de producto Q20i (20 s, 1080×1920, 30 fps) con el motor nakkash, sin explainer-video. Todo el trabajo pesado corre en GitHub Actions (`.github/workflows/render-reelvidra-video.yml`).
+Esta carpeta reproduce el video de producto Q20i (20 s, 1080×1920, 30 fps) con el motor nakkash. Todo el trabajo pesado corre en GitHub Actions (`.github/workflows/render-reelvidra-video.yml`).
 
 ## Piezas
 
@@ -16,7 +16,7 @@ Esta carpeta reproduce el video de producto Q20i (20 s, 1080×1920, 30 fps) con 
 1. `voice` (paralelo): descarga el binario precompilado `nakkash` v0.1.0, instala `edge-tts` y genera `work/voice.wav` y `work/captions.srt` con `es-MX-DaliaNeural`.
 2. `codec` (paralelo): descarga el binario y ejecuta `nakkash codecs fetch` (H.264).
 3. `assets` (paralelo): con Pillow, descarga la foto hero y genera `work/scenes/scene-{hero,zoom,lifestyle,detail}.png`.
-4. `render` (espera a los 3 jobs): descarga los artefactos, copia `voice.wav` a `mix.wav`, ejecuta `build_scene.py --platform <input>` (tiktok, facebook o youtube; default `tiktok`) con el tamaño elegido, añade captions con `nakkash captions --cues work/captions.srt --platform <input> --max-cps 22`, valida con `nakkash check --strict` y renderiza con `nakkash render --codec h264 --video-quality web --lufs=-14`.
+4. `render` (espera a los 3 jobs): descarga los artefactos, copia `voice.wav` a `mix.wav`, ejecuta `build_scene.py --platform <input>` (tiktok, facebook o youtube; default `tiktok`) con el tamaño elegido, añade captions con `nakkash captions --cues work/captions.srt --platform <input> --max-cps 24`, valida con `nakkash check --strict` y renderiza con `nakkash render --codec h264 --video-quality web --lufs=-14`.
 5. Artefacto: solo `out/video.mp4`.
 
 ## Proporciones y resoluciones

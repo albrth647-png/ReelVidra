@@ -33,7 +33,7 @@ nakkash is the render engine behind ReelVidra, a SaaS that makes product videos 
 - [Product video templates](docs/temples/README.md): 10 templates for the SaaS panel, the seller flow (choose template, fill slots, generate) and one guide per niche: [skincare](docs/temples/skincare.md), [cocina](docs/temples/cocina.md), [hogar](docs/temples/hogar.md), [gadgets](docs/temples/gadgets.md), [moda](docs/temples/moda.md) and [herramientas](docs/temples/herramientas.md).
 - [Q20i job](reelvidra_q20i/README.md): product job, scene builder and manual workflow.
 - [render-reelvidra-video.yml](.github/workflows/render-reelvidra-video.yml): `voice`, `codec` and `assets` jobs in parallel, then `render` (needs all three). Artifact: `out/video.mp4`.
-- No explainer-video in the render path: voice with `edge-tts`, scene images with `build_scene.py` + Pillow, captions and audio natively in nakkash.
+- Render path: voice with `edge-tts`, scene images with `build_scene.py` + Pillow, captions and audio natively in nakkash.
 
 ## Try it
 
