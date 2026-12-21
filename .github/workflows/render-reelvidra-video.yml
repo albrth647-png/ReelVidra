@@ -229,11 +229,28 @@ jobs:
           assets.mkdir(exist_ok=True)
           counter = 0
           MAX_BYTES = 15 * 1024 * 1024
+          import ipaddress, socket
+          def _is_private_host(host: str) -> bool:
+              try:
+                  infos = socket.getaddrinfo(host, None)
+              except Exception:
+                  return True
+              for info in infos:
+                  addr = info[4][0]
+                  try:
+                      ip = ipaddress.ip_address(addr)
+                  except ValueError:
+                      return True
+                  if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                      return True
+              return False
           def download(url: str) -> str:
               global counter
               parsed = urllib.parse.urlparse(url)
               if parsed.scheme not in ('http', 'https'):
                   raise SystemExit('unsupported image URL scheme')
+              if not parsed.hostname or _is_private_host(parsed.hostname):
+                  raise SystemExit('blocked host')
               counter += 1
               ext = pathlib.Path(parsed.path).suffix.lower()
               if ext not in ('.jpg', '.jpeg', '.png', '.webp'):
