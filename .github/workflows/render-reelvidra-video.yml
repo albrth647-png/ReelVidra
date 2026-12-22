@@ -251,18 +251,75 @@ jobs:
               print(resp.read().decode('utf-8'))
           PY
             )
+            printf '%s' "$JOB" > work/job.json
             MUSIC=$(echo "$JOB" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('music','none'))")
           fi
+          DURATION=$(python3 - <<'PY'
+          import json, pathlib
+          job_path = pathlib.Path('work/job.json')
+          job = json.loads(job_path.read_text(encoding='utf-8')) if job_path.exists() else json.load(open('reelvidra_q20i/job.json', encoding='utf-8'))
+          slug = job.get('template_slug') or job.get('template') or 'result-flash'
+          dur = None
+          tpl_path = pathlib.Path('templates') / f'{slug}.json'
+          if tpl_path.exists():
+              beats = json.loads(tpl_path.read_text(encoding='utf-8')).get('beats', [])
+              if beats:
+                  dur = max(float(b.get('end', 0)) for b in beats)
+          if not dur:
+              dur = float(job.get('duration') or 20)
+          print(f'{dur:.3f}')
+          PY
+          )
+          python3 - <<'PY' "$DURATION"
+          import os, re, subprocess, sys
+          target = float(sys.argv[1])
+          max_voice = max(0.5, target - 0.8)
+          probe = subprocess.check_output([
+              'ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+              '-of', 'default=noprint_wrappers=1:nokey=1', 'work/voice.wav',
+          ], text=True).strip()
+          old_duration = float(probe)
+          if old_duration > max_voice:
+              factor = old_duration / max_voice
+              filters = []
+              remaining = factor
+              while remaining > 2.0:
+                  filters.append('atempo=2.0')
+                  remaining /= 2.0
+              if remaining > 1.0:
+                  filters.append(f'atempo={remaining:.6f}')
+              subprocess.run([
+                  'ffmpeg', '-y', '-i', 'work/voice.wav',
+                  '-filter:a', ','.join(filters), 'work/voice_fit.wav',
+              ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              os.replace('work/voice_fit.wav', 'work/voice.wav')
+              scale = 1.0 / factor
+              def rescale(match):
+                  h, m, s, ms = (int(x) for x in match.groups())
+                  total_ms = int(round((h * 3600 + m * 60 + s + ms / 1000.0) * scale * 1000))
+                  total_ms = max(0, total_ms)
+                  hh, rem = divmod(total_ms, 3600000)
+                  mm, rem = divmod(rem, 60000)
+                  ss, mmm = divmod(rem, 1000)
+                  return f'{hh:02d}:{mm:02d}:{ss:02d},{mmm:03d}'
+              srt_path = 'work/captions.srt'
+              lines = open(srt_path, encoding='utf-8').read().splitlines()
+              fixed = [re.sub(r'(\d{2}):(\d{2}):(\d{2}),(\d{3})', rescale, line) if '-->' in line else line for line in lines]
+              open(srt_path, 'w', encoding='utf-8').write('\n'.join(fixed) + '\n')
+              print(f'voice fitted: {old_duration:.2f}s -> {max_voice:.2f}s (speed {factor:.3f}x)')
+          else:
+              print(f'voice fits scene: {old_duration:.2f}s <= {max_voice:.2f}s (scene {target:.2f}s)')
+          PY
           if [ "$MUSIC" = "none" ] || [ "$MUSIC" = "False" ] || [ "$MUSIC" = "false" ]; then
             cp work/voice.wav work/mix.wav
             echo 'music disabled; voice only'
           else
             python3 reelvidra_q20i/audio/mix_master.py \
-              --duration 60 \
+              --duration "$DURATION" \
               --bgm "$MUSIC" \
               --voice work/voice.wav \
               --out work/mix.wav
-            echo "mixed with music: $MUSIC"
+            echo "mixed with music: $MUSIC (scene ${DURATION}s)"
           fi
       - name: Build scene (SaaS job)
         if: ${{ inputs.video_id != '' }}
