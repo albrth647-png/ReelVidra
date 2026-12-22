@@ -47,6 +47,11 @@ on:
         required: false
         default: ""
         type: string
+      api_base_url:
+        description: "URL base del Worker para job y callback (vacio = produccion)"
+        required: false
+        default: "https://gat.relvidra.workers.dev"
+        type: string
 
 permissions:
   contents: read
@@ -73,16 +78,20 @@ jobs:
       - name: Synthesise voice and captions (edge-tts)
         env:
           VIDEO_ID: ${{ inputs.video_id }}
-          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          WORKER_TOKEN: ${{ inputs.api_base_url == 'https://gat-staging.relvidra.workers.dev' && secrets.STAGING_WORKER_TOKEN || secrets.WORKER_TOKEN }}
         run: |
           mkdir -p work
           python3 - <<'PY'
           import json, os, urllib.request
           vid = os.environ.get('VIDEO_ID', '').strip()
+          base = (os.environ.get('API_BASE_URL') or 'https://gat.relvidra.workers.dev').rstrip('/')
+          if not base.startswith('https://'):
+              raise SystemExit('invalid api_base_url')
           raw = ''
           if vid:
               req = urllib.request.Request(
-                  f"https://gat.relvidra.workers.dev/api/videos/{vid}/job",
+                  f"{base}/api/videos/{vid}/job",
                   headers={'Authorization': f"Bearer {os.environ.get('WORKER_TOKEN','')}"},
               )
               with urllib.request.urlopen(req, timeout=30) as resp:
@@ -219,7 +228,8 @@ jobs:
       - name: Prepare mix.wav (voice + music)
         env:
           VIDEO_ID: ${{ inputs.video_id }}
-          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          WORKER_TOKEN: ${{ inputs.api_base_url == 'https://gat-staging.relvidra.workers.dev' && secrets.STAGING_WORKER_TOKEN || secrets.WORKER_TOKEN }}
         run: |
           set -euo pipefail
           MUSIC='editorial_pulse'
@@ -227,8 +237,11 @@ jobs:
             JOB=$(python3 - <<'PY'
             import json, os, urllib.request
             vid = os.environ.get('VIDEO_ID', '').strip()
+            base = (os.environ.get('API_BASE_URL') or 'https://gat.relvidra.workers.dev').rstrip('/')
+            if not base.startswith('https://'):
+                raise SystemExit('invalid api_base_url')
             req = urllib.request.Request(
-                f"https://gat.relvidra.workers.dev/api/videos/{vid}/job",
+                f"{base}/api/videos/{vid}/job",
                 headers={'Authorization': f"Bearer {os.environ.get('WORKER_TOKEN','')}"},
             )
             with urllib.request.urlopen(req, timeout=30) as resp:
@@ -252,17 +265,21 @@ jobs:
         if: ${{ inputs.video_id != '' }}
         env:
           VIDEO_ID: ${{ inputs.video_id }}
-          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          WORKER_TOKEN: ${{ inputs.api_base_url == 'https://gat-staging.relvidra.workers.dev' && secrets.STAGING_WORKER_TOKEN || secrets.WORKER_TOKEN }}
           SIZE_INPUT: ${{ inputs.size }}
           PLATFORM: ${{ inputs.platform }}
         run: |
           python3 - <<'PY'
           import json, os, pathlib, re, urllib.request, urllib.parse
           vid = os.environ.get('VIDEO_ID', '').strip()
+          base = (os.environ.get('API_BASE_URL') or 'https://gat.relvidra.workers.dev').rstrip('/')
+          if not base.startswith('https://'):
+              raise SystemExit('invalid api_base_url')
           raw = ''
           if vid:
               req = urllib.request.Request(
-                  f"https://gat.relvidra.workers.dev/api/videos/{vid}/job",
+                  f"{base}/api/videos/{vid}/job",
                   headers={'Authorization': f"Bearer {os.environ.get('WORKER_TOKEN','')}"},
               )
               with urllib.request.urlopen(req, timeout=30) as resp:
@@ -331,10 +348,13 @@ jobs:
           TEMPLATE=$(python3 - <<'PY'
           import json, os, urllib.request
           vid = os.environ.get('VIDEO_ID', '').strip()
+          base = (os.environ.get('API_BASE_URL') or 'https://gat.relvidra.workers.dev').rstrip('/')
+          if not base.startswith('https://'):
+              raise SystemExit('invalid api_base_url')
           raw = ''
           if vid:
               req = urllib.request.Request(
-                  f"https://gat.relvidra.workers.dev/api/videos/{vid}/job",
+                  f"{base}/api/videos/{vid}/job",
                   headers={'Authorization': f"Bearer {os.environ.get('WORKER_TOKEN','')}"},
               )
               with urllib.request.urlopen(req, timeout=30) as resp:
@@ -397,10 +417,17 @@ jobs:
       - name: Notify worker /complete
         if: always() && inputs.video_id != ''
         env:
-          WORKER_TOKEN: ${{ secrets.WORKER_TOKEN }}
+          API_BASE_URL: ${{ inputs.api_base_url }}
+          WORKER_TOKEN: ${{ inputs.api_base_url == 'https://gat-staging.relvidra.workers.dev' && secrets.STAGING_WORKER_TOKEN || secrets.WORKER_TOKEN }}
           VIDEO_ID: ${{ inputs.video_id }}
         run: |
           set +e
+          BASE="${API_BASE_URL:-https://gat.relvidra.workers.dev}"
+          BASE="${BASE%/}"
+          case "$BASE" in
+            https://*) ;;
+            *) echo "invalid api_base_url"; exit 0 ;;
+          esac
           if [ -f work/storage_link.txt ]; then
             DL=$(cat work/storage_link.txt)
             STATUS=done
@@ -413,7 +440,7 @@ jobs:
           else
             BODY='{"status":"failed","error_message":"render_failed"}'
           fi
-          curl -sS -X POST "https://gat.relvidra.workers.dev/api/videos/${VIDEO_ID}/complete" \
+          curl -sS --max-time 30 -X POST "${BASE}/api/videos/${VIDEO_ID}/complete" \
             -H "Authorization: Bearer ${WORKER_TOKEN}" \
             -H "Content-Type: application/json" \
             -d "$BODY" || true
