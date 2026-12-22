@@ -235,18 +235,18 @@ jobs:
           MUSIC='editorial_pulse'
           if [ -n "${VIDEO_ID}" ]; then
             JOB=$(python3 - <<'PY'
-            import json, os, urllib.request
-            vid = os.environ.get('VIDEO_ID', '').strip()
-            base = (os.environ.get('API_BASE_URL') or 'https://gat.relvidra.workers.dev').rstrip('/')
-            if not base.startswith('https://'):
-                raise SystemExit('invalid api_base_url')
-            req = urllib.request.Request(
-                f"{base}/api/videos/{vid}/job",
-                headers={'Authorization': f"Bearer {os.environ.get('WORKER_TOKEN','')}", 'User-Agent': 'ReelVidra-render/1.0'},
-            )
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                print(resp.read().decode('utf-8'))
-            PY
+          import json, os, urllib.request
+          vid = os.environ.get('VIDEO_ID', '').strip()
+          base = (os.environ.get('API_BASE_URL') or 'https://gat.relvidra.workers.dev').rstrip('/')
+          if not base.startswith('https://'):
+              raise SystemExit('invalid api_base_url')
+          req = urllib.request.Request(
+              f"{base}/api/videos/{vid}/job",
+              headers={'Authorization': f"Bearer {os.environ.get('WORKER_TOKEN','')}", 'User-Agent': 'ReelVidra-render/1.0'},
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print(resp.read().decode('utf-8'))
+          PY
             )
             MUSIC=$(echo "$JOB" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('music','none'))")
           fi
