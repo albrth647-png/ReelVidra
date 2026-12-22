@@ -224,7 +224,10 @@ jobs:
       - name: Fetch H.264 codec (cached)
         run: nakkash codecs fetch
       - name: Install audio deps
-        run: python3 -m pip install --quiet numpy scipy
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet numpy scipy
       - name: Prepare mix.wav (voice + music)
         env:
           VIDEO_ID: ${{ inputs.video_id }}
