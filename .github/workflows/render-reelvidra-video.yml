@@ -512,3 +512,5 @@ jobs:
           if-no-files-found: warn
           path: |
             out/video.mp4
+            build/scene.json
+            work/captions.srt
