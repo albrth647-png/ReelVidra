@@ -187,7 +187,10 @@ def visual_image_full(beat: dict, slots: dict, values: dict, assets: dict, dur: 
                 max_width=bs.SAFE_W * (0.58 if beat.get("badge") else 0.78),
             )
         else:
-            body_y = bs.ly(1 - 120 / 1020)
+            # Keep body text above the caption band: captions sit 92 px
+            # above the safe bottom edge (y=1168 on 1080x1920 TikTok), so the
+            # body plate must leave room for a 66 px caption box below it.
+            body_y = bs.ly(1 - 280 / 1020)
             body_anim = {
                 "opacity": "0 -> 1 @0s-0.45s out-expo",
                 "y": f"rest+{bs.fmt_num(28 * U)} -> rest @0s-0.45s out-expo",
@@ -257,7 +260,7 @@ def visual_image_full(beat: dict, slots: dict, values: dict, assets: dict, dur: 
     if price_left:
         price = resolve_value(slots, values, price_left)
         if price:
-            price_y = bs.ly(1 - 160 / 1020)
+            price_y = bs.ly(1 - 320 / 1020)
             price_anim = {
                 "opacity": "0 -> 1 @0.3s-0.8s out-expo",
                 "y": f"rest+{bs.fmt_num(24 * U)} -> rest @0.3s-0.8s out-expo",

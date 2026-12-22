@@ -110,6 +110,12 @@ def main() -> None:
 
     out = Path(args.out).resolve()
     built = checked = frames = 0
+    cues = out / "cues.json"
+    cues.parent.mkdir(parents=True, exist_ok=True)
+    cues.write_text(
+        json.dumps({"cues": [{"start": 0.0, "end": 1.8, "text": "Texto de prueba"}]}),
+        encoding="utf-8",
+    )
 
     # Q20i: every resolution size is built and checked; sample aspects are
     # rendered on all three platforms.
@@ -143,6 +149,20 @@ def main() -> None:
                 ROOT,
             )
             built += 1
+            run(
+                [
+                    args.nakkash,
+                    "captions",
+                    str(scene),
+                    "--cues",
+                    str(cues),
+                    "--platform",
+                    platform,
+                    "--max-cps",
+                    "24",
+                ],
+                ROOT,
+            )
             run([args.nakkash, "check", str(scene), "--strict"], ROOT)
             checked += 1
             if size_name in sample_sizes.values():
@@ -195,6 +215,20 @@ def main() -> None:
                     ROOT,
                 )
                 built += 1
+                run(
+                    [
+                        args.nakkash,
+                        "captions",
+                        str(scene),
+                        "--cues",
+                        str(cues),
+                        "--platform",
+                        platform,
+                        "--max-cps",
+                        "24",
+                    ],
+                    ROOT,
+                )
                 run([args.nakkash, "check", str(scene), "--strict"], ROOT)
                 checked += 1
                 if size_name == "1080x1920" and platform == "tiktok":
